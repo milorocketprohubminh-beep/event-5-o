@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EVENT 5 Ô (0.01% TRÙNG) + CHAT + DISCORD</title>
+  <style>
+    :root { --bg:#0d1016; --card:#151922; --text:#eef2f7; --muted:#9aa6b8; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:18px; }
+
+    .rainbow-ring {
+      position:relative;
+      width:100%;
+      max-width:524px;
+      padding:3px;
+      border-radius:19px;
+      overflow:hidden;
+      box-shadow:0 12px 36px rgba(0,0,0,.55);
+    }
+    .rainbow-ring::before {
+      content:"";
+      position:absolute;
+      inset:-65%;
+      background:conic-gradient(
+        from 0deg,
+        #ff3b30,
+        #ff9500,
+        #ffcc00,
+        #34c759,
+        #00c7be,
+        #5856d6,
+        #ff2d55,
+        #ff3b30
+      );
+      animation:spinRing 5s linear infinite;
+    }
+    @keyframes spinRing {
+      to { transform:rotate(360deg); }
+    }
+
+    .box {
+      position:relative;
+      z-index:1;
+      width:100%;
+      background:var(--card);
+      border-radius:16px;
+      padding:20px;
+    }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+    .top-actions { display:flex; align-items:center; gap:6px; }
+    .badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; background:#222736; color:#ffd166; border:1px solid #373f54; }
+    .discord-link { display:inline-flex; align-items:center; padding:6px 11px; border-radius:999px; font-size:12px; font-weight:700; text-decoration:none; background:#5865f2; color:#fff; }
+    .menu-btn { width:auto; margin:0; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:700; background:#222736; color:#fff; border:1px solid #3d465e; cursor:pointer; }
+    .menu-drawer { margin-bottom:12px; padding:10px; border-radius:12px; background:#0d1016; border:1px solid #2b3346; display:none; gap:6px; flex-wrap:wrap; }
+    .menu-drawer.open { display:flex; }
+    .menu-item { width:auto; margin:0; padding:7px 11px; border-radius:10px; font-size:12px; font-weight:600; text-decoration:none; background:#1b202d; color:#eef2f7; border:1px solid #313a50; cursor:pointer; }
+
+    h1 { margin:0 0 6px; font-size:20px; }
+    h2 { margin:16px 0 6px; font-size:15px; color:var(--text); display:flex; align-items:center; justify-content:space-between; }
+    p { margin:6px 0; color:var(--muted); font-size:14px; line-height:1.45; }
+    .field { margin-top:12px; }
+    label { display:block; font-size:13px; font-weight:600; margin-bottom:6px; color:var(--text); }
+    input { width:100%; padding:11px 12px; border-radius:10px; border:1px solid #2b3548; background:#0d1016; color:var(--text); font-size:14px; outline:none; }
+    input:focus { border-color:#ff9500; }
+    .grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin:16px 0; }
+    .tile { aspect-ratio:1/1; border-radius:12px; background:#0d1016; border:2px solid #2b3548; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:700; transition:transform .12s,border-color .12s; }
+    .tile.win { border-color:var(--ok); color:var(--ok); transform:scale(1.04); }
+
+    button { width:100%; padding:12px 14px; border:0; border-radius:12px; font-size:15px; font-weight:800; cursor:pointer; background:linear-gradient(90deg,#ff3b30,#ff9500,#ffcc00,#34c759,#ff2d55); color:#0b0d12; margin-top:12px; }
+    button:disabled { opacity:.45; cursor:not-allowed; }
+    .secondary { margin-top:8px; background:#222736; color:var(--text); font-weight:600; font-size:13px; border:1px solid #353e54; }
+    .status { margin-top:12px; padding:10px 12px; border-radius:10px; background:#10151e; font-size:13px; line-height:1.45; }
+    .ok { color:var(--ok); } .warn { color:var(--warn); } .err { color:var(--err); }
+    ul { margin:8px 0 12px 18px; padding:0; color:var(--muted); font-size:13px; line-height:1.5; }
+    .player { font-size:13px; color:var(--muted); margin-top:4px; }
+    .player b { color:var(--text); }
+
+    .chat-wrap { margin-top:16px; border-top:1px solid #262f40; padding-top:10px; }
+    .chat-note { font-size:11px; color:var(--muted); margin:0 0 8px; }
+    .chat-list { height:180px; overflow-y:auto; background:#0d1016; border:1px solid #2b3548; border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+    .msg { background:#151922; border:1px solid #262f40; border-radius:10px; padding:7px 10px; font-size:13px; line-height:1.4; word-break:break-word; }
+    .msg-head { display:flex; justify-content:space-between; font-size:11px; color:#ffcc00; margin-bottom:2px; gap:8px; }
+    .msg-time { color:var(--muted); }
+    .msg-sys { color:var(--ok); font-size:12px; text-align:center; padding:4px 0; }
+    .chat-form { display:flex; gap:8px; margin-top:8px; }
+    .chat-form input { flex:1; padding:10px 12px; }
+    .chat-form button { width:auto; margin-top:0; padding:0 16px; font-size:14px; }
+    .mini-btn { width:auto; margin:0; padding:4px 8px; font-size:11px; background:#222736; color:var(--muted); border:1px solid #353e54; border-radius:8px; }
+  </style>
+</head>
+<body>
+  <div class="rainbow-ring">
+    <div class="box" id="app"></div>
+  </div>
+  <script>
+    const ALWAYS_OPEN = true;
+    const MAX_SPINS = 5;
+    const WINDOW_MS = 2 * 60 * 1000;
+    const ODDS = 0.0001;
+
+    const DISCORD_INVITE_URL = "https://discord.gg/JXS88xgnC";
+    const DISCORD_WEBHOOK_URL = "";
+    const SEND_CHAT_TO_DISCORD = false;
+
+    const STORAGE_KEY = "event_5_o_state_v7";
+    const CHAT_KEY = "event_5_o_chat_v1";
+    const app = document.getElementById("app");
+
+    function localClockAsUTC() {
+      const now = new Date();
+      return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes(), now.getSeconds()));
+    }
+    function weekKey(d) {
+      const temp = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+      const day = temp.getUTCDay() || 7;
+      temp.setUTCDate(temp.getUTCDate() + 4 - day);
+      const yearStart = new Date(Date.UTC(temp.getUTCFullYear(), 0, 1));
+      const week = Math.ceil((((temp - yearStart) / 86400000) + 1) / 7);
+      return `${temp.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+    }
+    function loadJSON(key, fallback) {
+      try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch { return fallback; }
+    }
+    function saveJSON(key, val) {
+      localStorage.setItem(key, JSON.stringify(val));
+    }
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+    function nowTimeStr() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+    }
+    function sendDiscord(content) {
+      if (!DISCORD_WEBHOOK_URL || !DISCORD_WEBHOOK_URL.startsWith("https://discord.com/api/webhooks/")) return;
+      fetch(DISCORD_WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content })
+      }).catch(() => {});
+    }
+
+    let state = loadJSON(STORAGE_KEY, {});
+    let chat = loadJSON(CHAT_KEY, []);
+    let tiles = ["?", "?", "?", "?", "?"];
+    let message = "";
+    let messageClass = "";
+    let formError = "";
+    let menuOpen = false;
+
+    function pushChat(text, isSystem = false) {
+      chat.push({
+        user: isSystem ? "HỆ THỐNG" : `${state.roblox} (${state.tiktok})`,
+        text: text,
+        time: nowTimeStr(),
+        sys: isSystem
+      });
+      if (chat.length > 50) chat = chat.slice(-50);
+      saveJSON(CHAT_KEY, chat);
+    }
+
+    function renderChatItems() {
+      if (!chat.length) {
+        return `<div class="msg-sys">Chưa có tin nhắn nào. Gõ gì đó bên dưới để bắt đầu trò chuyện.</div>`;
+      }
+      return chat.map(m => m.sys
+        ? `<div class="msg-sys">[${escapeHtml(m.time)}] ${escapeHtml(m.text)}</div>`
+        : `<div class="msg">
+            <div class="msg-head"><b>${escapeHtml(m.user)}</b><span class="msg-time">${escapeHtml(m.time)}</span></div>
+            <div>${escapeHtml(m.text)}</div>
+          </div>`
+      ).join("");
+    }
+
+    function renderTopMenu(hasProfile) {
+      return `
+        <div class="topbar">
+          <div class="badge">${hasProfile ? "24/7 • 0.01%" : "ĐĂNG KÝ &amp; ĐIỀU KHOẢN"}</div>
+          <div class="top-actions">
+            <a class="discord-link" href="${DISCORD_INVITE_URL}" target="_blank" rel="noopener">Discord</a>
+            <button class="menu-btn" id="toggleMenuBtn" type="button">☰ Menu</button>
+          </div>
+        </div>
+        <div class="menu-drawer ${menuOpen ? "open" : ""}" id="menuDrawer">
+          <button class="menu-item" id="goSpinBtn" type="button">Vòng quay</button>
+          <button class="menu-item" id="goChatBtn" type="button">Khung chat</button>
+          <a class="menu-item" href="${DISCORD_INVITE_URL}" target="_blank" rel="noopener">Vào server Discord</a>
+          <button class="menu-item" id="goTermsBtn" type="button">Sửa tên / Điều khoản</button>
+          <button class="menu-item" id="goClearChatBtn" type="button">Xóa chat</button>
+        </div>
+      `;
+    }
+
+    function bindTopMenu() {
+      const toggleBtn = document.getElementById("toggleMenuBtn");
+      if (toggleBtn) toggleBtn.onclick = () => { menuOpen = !menuOpen; render(); };
+      const goSpin = document.getElementById("goSpinBtn");
+      if (goSpin) goSpin.onclick = () => { menuOpen = false; render(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+      const goChat = document.getElementById("goChatBtn");
+      if (goChat) goChat.onclick = () => { menuOpen = false; render(); document.getElementById("chatSection")?.scrollIntoView({ behavior: "smooth" }); };
+      const goTerms = document.getElementById("goTermsBtn");
+      if (goTerms) goTerms.onclick = () => { menuOpen = false; state.accepted = false; saveJSON(STORAGE_KEY, state); render(); };
+      const goClear = document.getElementById("goClearChatBtn");
+      if (goClear) goClear.onclick = () => { menuOpen = false; chat = []; saveJSON(CHAT_KEY, chat); render(); };
+    }
+
+    function render() {
+      const wKey = weekKey(localClockAsUTC());
+      const lockedWeek = state.winnerWeek === wKey;
+      const hasProfile = Boolean(state.roblox && state.tiktok);
+
+      if (!state.accepted || !hasProfile) {
+        app.innerHTML = `
+          ${renderTopMenu(false)}
+          <h1>EVENT 5 Ô (0.01% TRÙNG)</h1>
+          <p>Nhập đủ tên tài khoản và đọc điều khoản trước khi vào quay:</p>
+          <div class="field">
+            <label for="robloxInput">Tên Roblox (bắt buộc)</label>
+            <input id="robloxInput" type="text" maxlength="40" placeholder="Ví dụ: ten_roblox_cua_ban" value="${escapeHtml(state.roblox || "")}" />
+          </div>
+          <div class="field">
+            <label for="tiktokInput">Tên TikTok (bắt buộc)</label>
+            <input id="tiktokInput" type="text" maxlength="40" placeholder="Ví dụ: @ten_tiktok_cua_ban" value="${escapeHtml(state.tiktok || "")}" />
+          </div>
+          <ul>
+            <li><b>Thời gian:</b> Mở 24/7, mọi khung giờ đều quay được.</li>
+            <li><b>Giới hạn lượt:</b> Tối đa <b>5 lượt / 2 phút</b>.</li>
+            <li><b>Tỉ lệ trúng:</b> <b>0.01%</b> (trùng cả 5 ô ★). Trúng xong khóa trạng thái theo tuần hiện tại.</li>
+            <li><b>Lưu ý:</b> Tên, lượt quay, khóa tuần và khung chat lưu cục bộ trên trình duyệt này.</li>
+          </ul>
+          ${formError ? `<div class="status err">${escapeHtml(formError)}</div>` : ""}
+          <button id="agreeBtn">ĐỌC XONG &amp; ĐỒNG Ý VÀO QUAY</button>
+        `;
+        bindTopMenu();
+        document.getElementById("agreeBtn").onclick = () => {
+          const roblox = document.getElementById("robloxInput").value.trim();
+          const tiktok = document.getElementById("tiktokInput").value.trim();
+          if (!roblox || !tiktok) {
+            formError = "Vui lòng nhập đầy đủ cả Tên Roblox và Tên TikTok.";
+            render();
+            return;
+          }
+          formError = "";
+          state.roblox = roblox;
+          state.tiktok = tiktok;
+          state.accepted = true;
+          saveJSON(STORAGE_KEY, state);
+          render();
+        };
+        return;
+      }
+
+      const timestamps = (state.spins || []).filter(t => Date.now() - t < WINDOW_MS);
+      state.spins = timestamps;
+      const leftInWindow = Math.max(0, MAX_SPINS - timestamps.length);
+      const canSpin = ALWAYS_OPEN && !lockedWeek && leftInWindow > 0;
+
+      const stateText = lockedWeek
+        ? `<span class="ok">Đã khóa giải tuần (${wKey}).</span>`
+        : `<span class="ok">Đang mở 24/7 (${nowTimeStr()})</span>`;
+
+      app.innerHTML = `
+        ${renderTopMenu(true)}
+        <h1>EVENT 5 Ô (0.01% TRÙNG)</h1>
+        <div class="player">Roblox: <b>${escapeHtml(state.roblox)}</b> • TikTok: <b>${escapeHtml(state.tiktok)}</b></div>
+        <p>Trạng thái: ${stateText} • Lượt còn trong 2 phút: <b>${leftInWindow}/${MAX_SPINS}</b></p>
+        <div class="grid">
+          ${tiles.map(t => `<div class="tile ${t === "★" ? "win" : ""}">${t}</div>`).join("")}
+        </div>
+        <button id="spinBtn" ${canSpin ? "" : "disabled"}>QUAY NGAY</button>
+        <button class="secondary" id="editProfileBtn">Sửa tên / Xem lại điều khoản</button>
+        <div class="status ${messageClass}">${message || "Sẵn sàng. Dữ liệu lưu cục bộ trên trình duyệt hiện tại."}</div>
+
+        <div class="chat-wrap" id="chatSection">
+          <h2>
+            <span>KHUNG CHAT</span>
+            <button class="mini-btn" id="clearChatBtn" type="button">Xóa chat</button>
+          </h2>
+          <p class="chat-note">Lưu cục bộ trên trình duyệt này • Server: ${DISCORD_INVITE_URL}</p>
+          <div class="chat-list" id="chatList">${renderChatItems()}</div>
+          <form class="chat-form" id="chatForm">
+            <input id="chatInput" type="text" maxlength="200" placeholder="Nhập tin nhắn..." autocomplete="off" />
+            <button type="submit">Gửi</button>
+          </form>
+        </div>
+      `;
+
+      bindTopMenu();
+      const chatList = document.getElementById("chatList");
+      chatList.scrollTop = chatList.scrollHeight;
+
+      document.getElementById("spinBtn").onclick = () => {
+        const nowMs = Date.now();
+        state.spins = (state.spins || []).filter(t => nowMs - t < WINDOW_MS);
+        if (state.spins.length >= MAX_SPINS) {
+          message = "Đã chạm giới hạn 5 lượt / 2 phút. Đợi hồi lượt rồi thử lại.";
+          messageClass = "warn";
+          saveJSON(STORAGE_KEY, state);
+          render();
+          return;
+        }
+        state.spins.push(nowMs);
+        const hit = Math.random() < ODDS;
+        tiles = hit ? ["★","★","★","★","★"] : Array.from({length:5}, () => String(Math.floor(Math.random()*9)+1));
+        if (hit) {
+          state.winnerWeek = weekKey(localClockAsUTC());
+          message = `TRÚNG GIẢI (0.01%) cho ${state.roblox} (${state.tiktok})! Đã khóa tuần ${state.winnerWeek}.`;
+          messageClass = "ok";
+          pushChat(`${state.roblox} vừa TRÚNG 5 Ô ★ (0.01%)!`, true);
+          sendDiscord(`🎉 **TRÚNG EVENT 5 Ô (0.01%)** • Tuần \`${state.winnerWeek}\`\n• Roblox: **${state.roblox}**\n• TikTok: **${state.tiktok}**`);
+        } else {
+          message = "Chưa trùng 5 ô (0.01%). Thử lại khi hồi lượt.";
+          messageClass = "err";
+        }
+        saveJSON(STORAGE_KEY, state);
+        render();
+      };
+
+      document.getElementById("editProfileBtn").onclick = () => {
+        state.accepted = false;
+        saveJSON(STORAGE_KEY, state);
+        render();
+      };
+
+      document.getElementById("chatForm").onsubmit = (e) => {
+        e.preventDefault();
+        const input = document.getElementById("chatInput");
+        const text = input.value.trim();
+        if (!text) return;
+        pushChat(text, false);
+        if (SEND_CHAT_TO_DISCORD) {
+          sendDiscord(`💬 **${state.roblox}** (${state.tiktok}): ${text}`);
+        }
+        input.value = "";
+        render();
+      };
+
+      document.getElementById("clearChatBtn").onclick = () => {
+        chat = [];
+        saveJSON(CHAT_KEY, chat);
+        render();
+      };
+    }
+
+    render();
+  </script>
+</body>
+</html>
