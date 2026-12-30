@@ -1,0 +1,82 @@
+        on("goClear", () => { menuOpen = false; chat = []; saveJSON(CHAT_KEY, chat); render(); });
+        on("clearChat", () => { chat = []; saveJSON(CHAT_KEY, chat); render(); });
+        on("editBtn", () => { state.accepted = false; saveJSON(profileKey(activeProfile), state); render(); });
+
+        on("agreeBtn", () => {
+          const pid = document.getElementById("pidIn").value.trim() || activeProfile;
+          const rb = document.getElementById("rbIn").value.trim();
+          const tt = document.getElementById("ttIn").value.trim();
+          if (!rb || !tt) {
+            formError = "Hãy nhập đủ tên Roblox và TikTok.";
+            render(); return;
+          }
+          if (pid !== activeProfile) {
+            activeProfile = pid;
+            localStorage.setItem(ACTIVE_KEY, pid);
+            state = loadState(pid);
+          }
+          state.roblox = rb; state.tiktok = tt; state.accepted = true;
+          formError = "";
+          saveJSON(profileKey(activeProfile), state);
+          render();
+        });
+
+        on("spinBtn", () => {
+          if (locked) return;
+          if (state.spinsLeft <= 0) { openAd(); return; }
+          state.spinsLeft -= 1;
+          if (state.spinsLeft <= 0) state.nextRefillAt = Date.now() + REFILL_MS;
+          const win = Math.random() < ODDS;
+          tiles = [0,1,2,3,4].map(() => win || Math.random() < 0.4 ? "★" : "·");
+          if (!win) tiles[Math.floor(Math.random() * 5)] = "·";
+          if (win) {
+            state.winnerWeek = wKey;
+            pushChat(state.roblox + " đã trúng 5 ô!", true);
+          }
+          message = win ? "Chúc mừng, bạn đã trúng!" : "Chưa trúng, thử lại nhé.";
+          messageClass = win ? "ok" : "warn";
+          saveJSON(profileKey(activeProfile), state);
+          render();
+        });
+
+        const form = document.getElementById("chatForm");
+        if (form) form.onsubmit = (e) => {
+          e.preventDefault();
+          const text = document.getElementById("chatIn").value.trim();
+          if (!text) return;
+          pushChat(text);
+          render();
+        };
+
+        on("closeAdmin", () => { adminOpen = false; render(); });
+        on("adminLogin", () => {
+          adminAuthed = document.getElementById("adminPin").value === ADMIN_KEY;
+          adminMsg = adminAuthed ? "" : "Sai mã Admin.";
+          render();
+        });
+        on("kickBtn", () => {
+          const t = document.getElementById("kickTarget").value.trim();
+          if (!t) { adminMsg = "Nhập mục tiêu cần kích."; render(); return; }
+          applyKick(t, parseDurationToMs(document.getElementById("kickNum").value, document.getElementById("kickUnit").value));
+          adminMsg = "Đã kích " + t;
+          render();
+        });
+        on("runCmdBtn", () => { adminMsg = runAdminCommand(document.getElementById("cmdInput").value); render(); });
+        app.querySelectorAll("[data-unk]").forEach((b) => {
+          b.onclick = () => { delete kickMap[b.dataset.unk]; saveJSON(KICK_KEY, kickMap); render(); };
+        });
+      } catch (err) {
+        console.error(err);
+        app.innerHTML = '<div class="status err">Lỗi giao diện: ' + esc(err.message) + '</div>';
+      }
+    }
+
+    render();
+    // Cập nhật đếm ngược, không vẽ lại khi đang gõ chữ
+    setInterval(() => {
+      const typing = ["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName);
+      if (!typing && state.spinsLeft <= 0 && state.nextRefillAt > 0) render();
+    }, 1000);
+  </script>
+</body>
+</html>
