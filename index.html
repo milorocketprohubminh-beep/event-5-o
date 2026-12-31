@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EVENT 5 Ô (0.01% TRÙNG)</title>
+  <style>
+    :root { --bg:#0d1016; --card:#151922; --text:#eef2f7; --muted:#9aa6b8; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:16px; }
+    .ring { position:relative; width:100%; max-width:520px; padding:3px; border-radius:19px; overflow:hidden; box-shadow:0 12px 36px rgba(0,0,0,.55); }
+    .ring::before { content:""; position:absolute; inset:-65%; background:conic-gradient(from 0deg,#ff3b30,#ff9500,#ffcc00,#34c759,#00c7be,#5856d6,#ff2d55,#ff3b30); animation:spin 5s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .box { position:relative; z-index:1; width:100%; background:var(--card); border-radius:16px; padding:20px; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+    .actions { display:flex; align-items:center; gap:6px; }
+    .badge { padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; background:#222736; color:#ffd166; border:1px solid #373f54; }
+    .dc-btn { padding:6px 11px; border-radius:999px; font-size:12px; font-weight:700; text-decoration:none; background:#5865f2; color:#fff; }
+    .menu-btn { width:auto; margin:0; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:700; background:#222736; color:#fff; border:1px solid #3d465e; cursor:pointer; }
+    .drawer { display:none; gap:6px; flex-wrap:wrap; margin-bottom:12px; padding:10px; border-radius:12px; background:#0d1016; border:1px solid #2b3346; }
+    .drawer.open { display:flex; }
+    .item { width:auto; margin:0; padding:7px 11px; border-radius:10px; font-size:12px; font-weight:600; text-decoration:none; background:#1b202d; color:#eef2f7; border:1px solid #313a50; cursor:pointer; }
+    h1 { margin:0 0 6px; font-size:20px; }
+    h2 { margin:16px 0 6px; font-size:15px; display:flex; align-items:center; justify-content:space-between; }
+    p { margin:6px 0; color:var(--muted); font-size:14px; line-height:1.45; }
+    .field { margin-top:12px; }
+    label { display:block; font-size:13px; font-weight:600; margin-bottom:6px; }
+    input { width:100%; padding:11px 12px; border-radius:10px; border:1px solid #2b3548; background:#0d1016; color:var(--text); font-size:14px; outline:none; }
+    input:focus { border-color:#ff9500; }
+    .hint { font-size:11px; color:var(--muted); margin-top:4px; }
+    .grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin:16px 0; }
+    .tile { aspect-ratio:1/1; border-radius:12px; background:#0d1016; border:2px solid #2b3548; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:700; }
+    .tile.win { border-color:var(--ok); color:var(--ok); }
+    button { width:100%; padding:12px 14px; border:0; border-radius:12px; font-size:15px; font-weight:800; cursor:pointer; background:linear-gradient(90deg,#ff3b30,#ff9500,#ffcc00,#34c759,#ff2d55); color:#0b0d12; margin-top:12px; }
+    button:disabled { opacity:.45; cursor:not-allowed; }
+    .ad-btn { background:linear-gradient(90deg,#f59e0b,#ffcc00); color:#0b0d12; }
+    .sec { margin-top:8px; background:#222736; color:var(--text); font-weight:600; font-size:13px; border:1px solid #353e54; }
+    .status { margin-top:12px; padding:10px 12px; border-radius:10px; background:#10151e; font-size:13px; line-height:1.45; word-break:break-word; }
+    .ok { color:var(--ok); } .warn { color:var(--warn); } .err { color:var(--err); }
+    ul { margin:8px 0 12px 18px; padding:0; color:var(--muted); font-size:13px; line-height:1.5; }
+    .player { font-size:13px; color:var(--muted); margin-top:4px; }
+    .player b { color:var(--text); }
+    .overlay { position:fixed; inset:0; z-index:999; background:rgba(0,0,0,.85); display:none; align-items:center; justify-content:center; padding:16px; }
+    .overlay.open { display:flex; }
+    .modal { width:100%; max-width:420px; background:#151922; border:2px solid #ffcc00; border-radius:16px; padding:18px; text-align:center; }
+    .ad-box { margin:12px 0; padding:20px 12px; border-radius:12px; border:1px dashed #ffcc00; background:#0d1016; font-size:13px; line-height:1.5; }
+    .timer { font-size:28px; font-weight:800; color:#ffcc00; margin:6px 0; }
+    .ad-link { display:inline-block; margin-top:8px; color:#38bdf8; font-weight:700; text-decoration:none; }
+    .chat-wrap { margin-top:16px; border-top:1px solid #262f40; padding-top:10px; }
+    .chat-note { font-size:11px; color:var(--muted); margin:0 0 8px; }
+    .chat-list { height:170px; overflow-y:auto; background:#0d1016; border:1px solid #2b3548; border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+    .user-list { max-height:220px; overflow-y:auto; background:#0d1016; border:1px solid #2b3548; border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px; margin-top:8px; text-align:left; }
+    .u-row { background:#151922; border:1px solid #262f40; border-radius:10px; padding:8px 10px; font-size:12px; line-height:1.45; }
+    .msg { background:#151922; border:1px solid #262f40; border-radius:10px; padding:7px 10px; font-size:13px; word-break:break-word; }
+    .msg-head { display:flex; justify-content:space-between; font-size:11px; color:#ffcc00; margin-bottom:2px; gap:8px; }
+    .msg-time { color:var(--muted); }
+    .msg-sys { color:var(--ok); font-size:12px; text-align:center; }
+    .chat-form { display:flex; gap:8px; margin-top:8px; }
+    .chat-form input { flex:1; padding:10px 12px; }
+    .chat-form button { width:auto; margin-top:0; padding:0 16px; font-size:14px; }
+    .mini { width:auto; margin:0; padding:4px 8px; font-size:11px; background:#222736; color:var(--muted); border:1px solid #353e54; border-radius:8px; }
+    .proof-box { margin-top:10px; padding:10px; border-radius:10px; border:1px solid var(--ok); background:rgba(34,197,94,.08); font-size:12px; line-height:1.5; color:#d1fae5; }
+  </style>
+</head>
+<body>
+  <div class="ring"><div class="box" id="app">Đang tải giao diện...</div></div>
+
+  <div class="overlay" id="adOverlay">
+    <div class="modal">
+      <div class="badge">QUẢNG CÁO HỒI LƯỢT</div>
+      <div class="timer" id="adTimer">15s</div>
+      <div class="ad-box">
+        <div><b>Đang phát quảng cáo...</b></div>
+        <div>Xem đủ 15 giây để đổi nút lại thành <b>QUAY NGAY (+10 lượt)</b>.</div>
+        <a class="ad-link" href="https://discord.gg/JXS88xgnC" target="_blank" rel="noopener">Vào server Discord trong lúc chờ</a>
+      </div>
+      <button id="claimAdBtn" disabled>Vui lòng chờ 15s...</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="usersOverlay">
+    <div class="modal">
+      <div class="badge">DANH SÁCH NGƯỜI DÙNG</div>
+      <p id="usersSummary" style="margin-top:10px;"></p>
+      <div class="user-list" id="usersList"></div>
+      <button class="sec" id="closeUsersBtn" type="button">Đóng</button>
+    </div>
+  </div>
+
+  <script>
+    // === CẤU HÌNH EVENT & ANTI-CHEAT ===
+    const EVENT_CONFIG = Object.freeze({
+      MAX_SPINS: 10,
+      REFILL_MS: 60000,         // 1 phút = 10 lượt
+      AD_SECONDS: 15,
+      ODDS: 0.0001,             // 0.01% (1/10.000)
+      MIN_SPIN_DELAY_MS: 1800,  // Chống auto-click / spam
+      MAINTENANCE_MODE: false,  // Đổi thành true để tạm khóa web ngay
+      DISCORD_INVITE_URL: "https://discord.gg/JXS88xgnC",
+      DISCORD_WEBHOOK_URL: "",  // Dán Webhook Discord vào đây để nhận log người dùng & người trúng thật
+      SEND_CHAT_TO_DISCORD: false,
+      BLACKLIST: ["bnoi_49"],   // Thêm tên bị chặn (chữ thường) vào đây
+    });
+
+    const ACTIVE_KEY = "event5o_active_profile_v17";
+    const CHAT_KEY = "event5o_chat_v17";
+    const USERS_KEY = "event5o_users_v17";
+
+    const app = document.getElementById("app");
+    const adOverlay = document.getElementById("adOverlay");
+    const adTimer = document.getElementById("adTimer");
+    const claimAdBtn = document.getElementById("claimAdBtn");
+    const usersOverlay = document.getElementById("usersOverlay");
+    const usersSummary = document.getElementById("usersSummary");
+    const usersList = document.getElementById("usersList");
+    const closeUsersBtn = document.getElementById("closeUsersBtn");
+
+    // Chặn chuột phải & phím tắt DevTools cơ bản
+    document.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("keydown", (e) => {
+      if (
+        e.key === "F12" ||
+        (e.ctrlKey && e.shiftKey && ["I", "J", "C"].includes(e.key.toUpperCase())) ||
+        (e.ctrlKey && e.key.toUpperCase() === "U")
+      ) {
+        e.preventDefault();
+      }
+    });
+
+    const loadJSON = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) || f; } catch { return f; } };
+    const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+    const genProfileId = () => "acc_" + Math.random().toString(36).slice(2, 8);
+    const profileKey = (p) => "event5o_state_v17_" + p;
+    const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    const nowTime = () => {
+      const d = new Date();
+      return String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0") + ":" + String(d.getSeconds()).padStart(2,"0");
+    };
+    const weekKey = () => {
+      const d = new Date(), t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+      const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day);
+      const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+      return t.getUTCFullYear() + "-W" + String(Math.ceil((((t - y0)/86400000)+1)/7)).padStart(2,"0");
+    };
+
+    function secureRandom() {
+      const arr = new Uint32Array(1);
+      crypto.getRandomValues(arr);
+      return arr[0] / 4294967296;
+    }
+
+    function makeVerifyCode(profileId, rb, tt, ts) {
+      const raw = `${profileId}|${rb.trim().toLowerCase()}|${tt.trim().toLowerCase()}|${ts}|E5O_GUARD_V17`;
+      let h = 2166136261;
+      for (let i = 0; i < raw.length; i++) {
+        h ^= raw.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return "E5O-" + (h >>> 0).toString(16).toUpperCase().padStart(8, "0");
+    }
+
+    function isBlacklisted(name) {
+      const clean = String(name || "").trim().toLowerCase().replace(/^@/, "");
+      return EVENT_CONFIG.BLACKLIST.includes(clean);
+    }
+
+    function sendDiscord(content) {
+      if (!EVENT_CONFIG.DISCORD_WEBHOOK_URL.startsWith("https://discord.com/api/webhooks/")) return;
+      fetch(EVENT_CONFIG.DISCORD_WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content })
+      }).catch(() => {});
+    }
+
+    // Lưu danh sách người dùng đã tham gia trên trình duyệt
+    let users = loadJSON(USERS_KEY, []);
+    function recordUser(profileId, rb, tt, addSpin, wonCode) {
+      const key = profileId;
+      let u = users.find((x) => x.id === key);
+      if (!u) {
+        u = { id: key, roblox: rb, tiktok: tt, spins: 0, wonCode: "", lastActive: nowTime() };
+        users.push(u);
+      }
+      u.roblox = rb;
+      u.tiktok = tt;
+      if (addSpin) u.spins += 1;
+      if (wonCode) u.wonCode = wonCode;
+      u.lastActive = nowTime();
+      saveJSON(USERS_KEY, users);
+    }
+
+    function openUsersModal() {
+      const total = users.length;
+      const totalSpins = users.reduce((s, u) => s + (u.spins || 0), 0);
+      const totalWinners = users.filter((u) => Boolean(u.wonCode)).length;
+      usersSummary.innerHTML =
+        `Tổng người dùng: <b>${total}</b> • Tổng lượt quay: <b>${totalSpins}</b> • Trúng giải: <b>${totalWinners}</b>`;
+      usersList.innerHTML = total
+        ? users.map((u, i) => `
+            <div class="u-row">
+              <b>#${i + 1} ${esc(u.roblox)}</b> (${esc(u.tiktok)})<br/>
+              Hồ sơ: <code>${esc(u.id)}</code> • Lượt quay: <b>${u.spins}</b> • Cập nhật: ${esc(u.lastActive)}
+              ${u.wonCode ? `<br/><span class="ok">Đã trúng • Mã: ${esc(u.wonCode)}</span>` : ""}
+            </div>`).join("")
+        : '<div class="msg-sys">Chưa có người dùng nào đăng ký.</div>';
+      usersOverlay.classList.add("open");
+    }
+    closeUsersBtn.onclick = () => usersOverlay.classList.remove("open");
+
+    let activeProfile = localStorage.getItem(ACTIVE_KEY) || genProfileId();
+    localStorage.setItem(ACTIVE_KEY, activeProfile);
+    const loadState = (p) => {
+      const s = loadJSON(profileKey(p), {});
+      if (typeof s.spinsLeft !== "number") s.spinsLeft = EVENT_CONFIG.MAX_SPINS;
+      if (typeof s.nextRefillAt !== "number") s.nextRefillAt = 0;
+      if (typeof s.totalSpins !== "number") s.totalSpins = 0;
+      return s;
+    };
+
+    let state = loadState(activeProfile);
+    let chat = loadJSON(CHAT_KEY, []);
+    let tiles = ["?","?","?","?","?"], message = "", messageClass = "", formError = "";
+    let menuOpen = false, adInterval = null, isSpinning = false, lastSpinTime = 0;
+
+    function syncRefill() {
+      if (state.spinsLeft <= 0 && state.nextRefillAt > 0 && Date.now() >= state.nextRefillAt) {
+        state.spinsLeft = EVENT_CONFIG.MAX_SPINS;
+        state.nextRefillAt = 0;
+        saveJSON(profileKey(activeProfile), state);
+      }
+    }
+
+    function openAd() {
+      let left = EVENT_CONFIG.AD_SECONDS;
+      adOverlay.classList.add("open");
+      adTimer.textContent = left + "s";
+      claimAdBtn.disabled = true;
+      claimAdBtn.textContent = "Vui lòng chờ " + left + "s...";
+      if (adInterval) clearInterval(adInterval);
+      adInterval = setInterval(() => {
+        left -= 1;
+        if (left <= 0) {
+          clearInterval(adInterval); adInterval = null;
+          adTimer.textContent = "Xong!";
+          claimAdBtn.disabled = false;
+          claimAdBtn.textContent = "NHẬN 10 LƯỢT QUAY NGAY";
+        } else {
+          adTimer.textContent = left + "s";
+          claimAdBtn.textContent = "Vui lòng chờ " + left + "s...";
+        }
+      }, 1000);
+    }
+
+    claimAdBtn.onclick = () => {
+      if (adInterval) return;
+      adOverlay.classList.remove("open");
+      state.spinsLeft = EVENT_CONFIG.MAX_SPINS;
+      state.nextRefillAt = 0;
+      message = "Đã xem xong quảng cáo! Nút đã đổi lại thành QUAY NGAY (+10 lượt).";
+      messageClass = "ok";
+      saveJSON(profileKey(activeProfile), state);
+      render();
+    };
+
+    function pushChat(text, sys) {
+      chat.push({ user: sys ? "HỆ THỐNG" : (state.roblox + " (" + state.tiktok + ")"), text, time: nowTime(), sys: !!sys });
+      chat = chat.slice(-50);
+      saveJSON(CHAT_KEY, chat);
+    }
+
+    function renderTop(hasProfile) {
+      return (
+        '<div class="topbar">' +
+          '<div class="badge">' + (hasProfile ? ("1p=10 • " + esc(activeProfile) + " • " + users.length + " người") : ("ĐĂNG KÝ • " + users.length + " người")) + '</div>' +
+          '<div class="actions">' +
+            '<a class="dc-btn" href="' + EVENT_CONFIG.DISCORD_INVITE_URL + '" target="_blank" rel="noopener">Discord</a>' +
+            '<button class="menu-btn" id="toggleMenu" type="button">Menu</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="drawer ' + (menuOpen ? "open" : "") + '">' +
+          '<button class="item" id="goSpin" type="button">Vòng quay</button>' +
+          '<button class="item" id="goChat" type="button">Khung chat</button>' +
+          '<button class="item" id="goUsers" type="button">Danh sách người dùng (' + users.length + ')</button>' +
+          '<a class="item" href="' + EVENT_CONFIG.DISCORD_INVITE_URL + '" target="_blank" rel="noopener">Vào Discord</a>' +
+          '<button class="item" id="goClear" type="button">Xóa chat</button>' +
+        '</div>'
+      );
+    }
+
+    function render() {
+      try {
+        if (EVENT_CONFIG.MAINTENANCE_MODE) {
+          app.innerHTML = '<h1>404 - TẠM BẢO TRÌ</h1><p class="warn">Event 5 Ô đang tạm đóng để nâng cấp hệ thống & chống bug. Quay lại sau nhé!</p>';
+          return;
+        }
+
+        syncRefill();
+        const wKey = weekKey();
+        const locked = state.winnerWeek === wKey;
+        const hasProfile = Boolean(state.roblox && state.tiktok);
+        const top = renderTop(hasProfile);
+
+        if (!state.accepted || !hasProfile) {
+          app.innerHTML =
+            top +
+            '<h1>EVENT 5 Ô (0.01% TRÙNG)</h1>' +
+            '<p>Nhập đủ tên tài khoản và đọc điều khoản trước khi vào quay:</p>' +
+            '<div class="field"><label for="rbIn">Tên Roblox (bắt buộc)</label><input id="rbIn" maxlength="40" placeholder="ten_roblox" value="' + esc(state.roblox || "") + '" /></div>' +
+            '<div class="field"><label for="ttIn">Tên TikTok (bắt buộc)</label><input id="ttIn" maxlength="40" placeholder="@ten_tiktok" value="' + esc(state.tiktok || "") + '" /></div>' +
+            '<ul>' +
+              '<li><b>Cấm che tên / chỉnh sửa ảnh:</b> Bằng chứng phải giữ nguyên 100% (tên, giờ, mã xác minh).</li>' +
+              '<li><b>Bắt buộc quay clip liền mạch</b> và gửi vào <b>#gui-bang-chung</b> trên Discord.</li>' +
+              '<li><b>Chống gian lận:</b> Cấm spam, auto-click, F12, lợi dụng bug. Vi phạm bị loại & đưa vào danh sách đen.</li>' +
+            '</ul>' +
+            (formError ? '<div class="status err">' + esc(formError) + '</div>' : '') +
+            '<button id="agreeBtn" type="button">ĐỌC XONG & ĐỒNG Ý VÀO QUAY</button>';
+        } else {
+          const out = !locked && state.spinsLeft <= 0;
+          const secLeft = state.nextRefillAt > Date.now() ? Math.ceil((state.nextRefillAt - Date.now()) / 1000) : 0;
+          const btn = locked
+            ? '<button id="spinBtn" disabled>ĐÃ KHÓA GIẢI TUẦN</button>'
+            : out
+              ? '<button class="ad-btn" id="spinBtn" type="button">XEM QUẢNG CÁO 15S (+10 LƯỢT)</button>'
+              : '<button id="spinBtn" type="button"' + (isSpinning ? ' disabled' : '') + '>' + (isSpinning ? 'ĐANG QUAY...' : 'QUAY NGAY') + '</button>';
+
+          const proofBlock = locked && state.verifyCode
+            ? '<div class="proof-box"><b>MÃ XÁC MINH TRÚNG GIẢI (KHÔNG CHE):</b><br/>' +
+              'Mã: <b>' + esc(state.verifyCode) + '</b><br/>' +
+              'Roblox: <b>' + esc(state.roblox) + '</b> • TikTok: <b>' + esc(state.tiktok) + '</b><br/>' +
+              'Thời gian trúng: <b>' + esc(state.winTime || nowTime()) + '</b><br/>' +
+              'Tuần: <b>' + esc(wKey) + '</b> • Đã quay: <b>' + state.totalSpins + ' lượt</b></div>'
+            : '';
+
+          const chatHtml = chat.length
+            ? chat.map(m => m.sys
+                ? '<div class="msg-sys">[' + esc(m.time) + '] ' + esc(m.text) + '</div>'
+                : '<div class="msg"><div class="msg-head"><b>' + esc(m.user) + '</b><span class="msg-time">' + esc(m.time) + '</span></div><div>' + esc(m.text) + '</div></div>'
+              ).join("")
+            : '<div class="msg-sys">Chưa có tin nhắn nào.</div>';
+
+          app.innerHTML =
+            top +
+            '<h1>EVENT 5 Ô (0.01% TRÙNG)</h1>' +
+            '<div class="player">Hồ sơ: <b>' + esc(activeProfile) + '</b> • Roblox: <b>' + esc(state.roblox) + '</b> • TikTok: <b>' + esc(state.tiktok) + '</b></div>' +
+            '<p>Trạng thái: <span class="ok">' + (locked ? ("Đã khóa tuần " + wKey) : ("1p = 10 lượt • " + nowTime())) + '</span> • Lượt: <b>' + state.spinsLeft + '/' + EVENT_CONFIG.MAX_SPINS + '</b>' + (out && secLeft > 0 ? (' • Hồi sau ' + secLeft + 's') : '') + '</p>' +
+            '<div class="grid">' + tiles.map(t => '<div class="tile ' + (t === "★" ? "win" : "") + '">' + t + '</div>').join("") + '</div>' +
+            btn +
+            proofBlock +
+            '<button class="sec" id="goUsersBtn" type="button">Xem danh sách người dùng (' + users.length 
