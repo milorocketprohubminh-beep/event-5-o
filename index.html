@@ -6,8 +6,8 @@
   <title>Rừng Sâu: Thợ Săn AK-47</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; font-family: sans-serif; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #07110d; color: #ecfdf5; touch-action: none; }
-    #gameCanvas { display: block; width: 100%; height: 100%; background: #0d1f16; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #07110d; color: #ecfdf5; }
+    #gameCanvas { display: block; width: 100%; height: 100%; background: #0d1f16; touch-action: none; }
     #crosshair { position: fixed; top: 50%; left: 50%; width: 24px; height: 24px; transform: translate(-50%, -50%); pointer-events: none; z-index: 5; }
     #crosshair::before, #crosshair::after { content: ""; position: absolute; background: #34d399; }
     #crosshair::before { width: 2px; height: 18px; left: 11px; top: 3px; }
@@ -28,7 +28,7 @@
     .hud-btn, .coin { background: rgba(9,20,15,0.88); border: 1px solid rgba(52,211,153,0.45); color: #fff; border-radius: 9px; padding: 6px 10px; font-size: 12px; font-weight: 700; }
     .coin { border-color: #f59e0b; color: #fde68a; }
     #minimap { width: 92px; height: 92px; border-radius: 10px; border: 1px solid rgba(52,211,153,0.45); background: rgba(5,14,10,0.85); }
-    #joyZone { position: fixed; left: 16px; bottom: 16px; width: 116px; height: 116px; border-radius: 50%; background: rgba(16,185,129,0.14); border: 2px solid rgba(52,211,153,0.45); pointer-events: auto; z-index: 15; }
+    #joyZone { position: fixed; left: 16px; bottom: 16px; width: 116px; height: 116px; border-radius: 50%; background: rgba(16,185,129,0.14); border: 2px solid rgba(52,211,153,0.45); pointer-events: auto; z-index: 15; touch-action: none; }
     #joyKnob { position: absolute; width: 44px; height: 44px; left: 36px; top: 36px; border-radius: 50%; background: rgba(52,211,153,0.65); }
     .rc { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: auto; z-index: 15; }
     .ar { display: flex; gap: 8px; align-items: center; }
@@ -102,7 +102,7 @@
   <div id="startScreen" class="overlay">
     <h1>RỪNG SÂU: THỢ SĂN AK-47</h1>
     <p>FPS 360° • Joystick trái để chạy • Kéo bên phải xoay camera • 2 đồng đội AI (Alpha & Bravo) cầm MP5 • Rào chắn 5000 HP • Bấm <b>⏸ TẠM DỪNG</b> để mở Cửa Hàng.</p>
-    <button id="startBtn" class="big-btn" type="button" onclick="window.startE5O()">CHƠI</button>
+    <button id="startBtn" class="big-btn" type="button" onclick="document.getElementById('startScreen').style.display='none';document.getElementById('hud').style.display='block';if(window.startE5O)window.startE5O();">CHƠI</button>
   </div>
 
   <div id="pauseScreen" class="overlay hidden" style="display:none;">
@@ -121,201 +121,278 @@
   <div id="gameOverScreen" class="overlay hidden" style="display:none;">
     <h1 style="color:#ef4444;">BẠN ĐÃ GỤC NGÃ</h1>
     <p id="gameOverStats">Màn đạt được: 1</p>
-    <button id="restartBtn" class="big-btn" type="button" onclick="window.startE5O()">CHƠI LẠI</button>
+    <button id="restartBtn" class="big-btn" type="button" onclick="document.getElementById('gameOverScreen').style.display='none';document.getElementById('hud').style.display='block';if(window.startE5O)window.startE5O();">CHƠI LẠI</button>
   </div>
 
-  <script>
-    (function () {
-      const $ = (id) => document.getElementById(id);
-      const canvas = $("gameCanvas"), ctx = canvas.getContext("2d");
-      const mmCtx = $("minimap").getContext("2d");
-      const startScreen = $("startScreen"), pauseScreen = $("pauseScreen"), gameOverScreen = $("gameOverScreen"), hud = $("hud");
-      let W = 0, H = 0;
-      function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
-      window.addEventListener("resize", resize); resize();
+  <script src="./game.js?v=5"></script>
+</body>
+</html>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("gameCanvas"), ctx = canvas.getContext("2d");
+  const mmCtx = $("minimap").getContext("2d");
+  const startScreen = $("startScreen"), pauseScreen = $("pauseScreen"), gameOverScreen = $("gameOverScreen"), hud = $("hud");
+  let W = 0, H = 0;
+  function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+  window.addEventListener("resize", resize); resize();
 
-      function loadCoins() { try { return parseInt(localStorage.getItem("e5o_fps_coins") || "0", 10) || 0; } catch (e) { return 0; } }
-      function saveCoins(v) { try { localStorage.setItem("e5o_fps_coins", String(v)); } catch (e) {} }
+  function loadCoins() { try { return parseInt(localStorage.getItem("e5o_fps_coins") || "0", 10) || 0; } catch (e) { return 0; } }
+  function saveCoins(v) { try { localStorage.setItem("e5o_fps_coins", String(v)); } catch (e) {} }
 
-      let audioCtx = null;
-      function beep(freq, dur) {
-        try {
-          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-          if (audioCtx.state === "suspended") audioCtx.resume();
-          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-          o.type = "sawtooth"; o.frequency.value = freq; g.gain.value = 0.04;
-          o.connect(g); g.connect(audioCtx.destination); o.start();
-          g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur); o.stop(audioCtx.currentTime + dur);
-        } catch (e) {}
+  let audioCtx = null;
+  function beep(freq, dur) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "sawtooth"; o.frequency.value = freq; g.gain.value = 0.04;
+      o.connect(g); g.connect(audioCtx.destination); o.start();
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur); o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  const WEAPONS = [
+    { id: "ak47", name: "AK-47", price: 0, dmg: 26, rate: 0.13, mag: 30, reload: 1.4, spread: 0.03, pellets: 1 },
+    { id: "mp5", name: "SMG MP5", price: 180, dmg: 18, rate: 0.08, mag: 40, reload: 1.2, spread: 0.045, pellets: 1 },
+    { id: "m1887", name: "Shotgun M1887", price: 320, dmg: 22, rate: 0.65, mag: 6, reload: 1.6, spread: 0.13, pellets: 6 },
+    { id: "awm", name: "AWM Sniper", price: 500, dmg: 145, rate: 0.95, mag: 5, reload: 1.9, spread: 0.005, pellets: 1 },
+    { id: "minigun", name: "Minigun", price: 850, dmg: 24, rate: 0.055, mag: 120, reload: 2.5, spread: 0.055, pellets: 1 }
+  ];
+  const BOSSES = [
+    { name: "Heo Rừng Khổng Lồ", hp: 700, spd: 3.1, dmg: 12, color: "#78350f", sz: 1.0, rw: 120 },
+    { name: "Sói Đầu Đàn", hp: 1100, spd: 4.0, dmg: 16, color: "#334155", sz: 1.15, rw: 180 },
+    { name: "Gấu Đột Biến", hp: 1700, spd: 2.9, dmg: 22, color: "#451a03", sz: 1.35, rw: 260 },
+    { name: "Chúa Tể Rừng Sâu", hp: 2500, spd: 3.5, dmg: 28, color: "#991b1b", sz: 1.5, rw: 380 }
+  ];
+
+  let running = false, paused = false, wave = 1, coins = loadCoins(), curW = "ak47";
+  const owned = new Set(["ak47"]);
+  const p = { x: 0, y: 0, a: 0, hp: 100, maxHp: 100, sh: 5000, maxSh: 5000, shOn: false, ammo: 30, rl: false, rlT: 0, cd: 0, rec: 0 };
+  const WORLD_R = 45;
+  const trees = Array.from({ length: 38 }, () => {
+    const a = Math.random() * Math.PI * 2, d = 10 + Math.random() * (WORLD_R - 12);
+    return { x: Math.cos(a) * d, y: Math.sin(a) * d, r: 0.7 + Math.random() * 0.4, h: 4 + Math.random() * 2 };
+  });
+  const allies = [
+    { name: "Alpha", x: -2.2, y: -1.5, hp: 100, maxHp: 100, cd: 0, rev: 0, ox: -2.4, oy: 1.6 },
+    { name: "Bravo", x: 2.2, y: -1.5, hp: 100, maxHp: 100, cd: 0, rev: 0, ox: 2.4, oy: 1.6 }
+  ];
+  let boss = null, hitF = 0, muzF = 0;
+
+  const getW = () => WEAPONS.find(w => w.id === curW) || WEAPONS[0];
+  const normA = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+
+  function spawnBoss(w) {
+    const t = BOSSES[(w - 1) % BOSSES.length], m = 1 + Math.floor((w - 1) / BOSSES.length) * 0.65;
+    boss = {
+      name: "Màn " + w + ": " + t.name,
+      x: p.x + Math.cos(p.a) * 20, y: p.y + Math.sin(p.a) * 20,
+      hp: Math.round(t.hp * m), maxHp: Math.round(t.hp * m),
+      spd: t.spd, dmg: Math.round(t.dmg * (1 + (w - 1) * 0.1)),
+      color: t.color, sz: t.sz, rw: Math.round(t.rw * m), atk: 1.0
+    };
+    allies.forEach(al => { al.hp = al.maxHp; al.rev = 0; });
+    $("bossName").textContent = boss.name;
+  }
+
+  function updateHUD() {
+    $("hpFill").style.width = Math.max(0, p.hp / p.maxHp * 100) + "%";
+    $("hpText").textContent = Math.max(0, Math.round(p.hp)) + "/" + p.maxHp;
+    $("shieldFill").style.width = Math.max(0, p.sh / p.maxSh * 100) + "%";
+    $("shieldText").textContent = Math.max(0, Math.round(p.sh));
+    $("coinText").textContent = coins;
+    const w = getW();
+    $("ammoInfo").textContent = p.rl ? w.name + " | Đang nạp..." : w.name + " | " + p.ammo + "/" + w.mag;
+    if (boss) $("bossFill").style.width = Math.max(0, boss.hp / boss.maxHp * 100) + "%";
+    $("ally0Fill").style.width = Math.max(0, allies[0].hp / allies[0].maxHp * 100) + "%";
+    $("ally1Fill").style.width = Math.max(0, allies[1].hp / allies[1].maxHp * 100) + "%";
+    $("shieldBtn").classList.toggle("active", p.shOn);
+  }
+
+  window.startE5O = function () {
+    startScreen.classList.add("hidden"); startScreen.style.display = "none";
+    gameOverScreen.classList.add("hidden"); gameOverScreen.style.display = "none";
+    pauseScreen.classList.add("hidden"); pauseScreen.style.display = "none";
+    hud.classList.remove("hidden"); hud.style.display = "block";
+    running = true; paused = false; wave = 1;
+    p.x = 0; p.y = 0; p.a = 0; p.hp = 100; p.sh = 5000; p.shOn = false;
+    p.ammo = getW().mag; p.rl = false; p.cd = 0;
+    spawnBoss(wave); updateHUD();
+  };
+
+  function togglePause(force) {
+    if (!running) return;
+    paused = typeof force === "boolean" ? force : !paused;
+    pauseScreen.classList.toggle("hidden", !paused);
+    pauseScreen.style.display = paused ? "flex" : "none";
+    if (paused) renderShop();
+  }
+
+  function renderShop() {
+    $("shopCoinText").textContent = coins;
+    const grid = $("shopGrid"); grid.innerHTML = "";
+    WEAPONS.forEach(w => {
+      const d = document.createElement("div"); d.className = "item";
+      d.innerHTML = `<h3>${w.name}</h3><small>ST: ${w.dmg}${w.pellets > 1 ? "x" + w.pellets : ""} | Băng: ${w.mag}</small>`;
+      const b = document.createElement("button");
+      if (curW === w.id) { b.textContent = "ĐANG DÙNG"; b.className = "eq"; b.disabled = true; }
+      else if (owned.has(w.id)) {
+        b.textContent = "TRANG BỊ"; b.className = "ow";
+        b.onclick = () => { curW = w.id; p.ammo = w.mag; p.rl = false; renderShop(); updateHUD(); };
+      } else {
+        b.textContent = `MUA (${w.price} Xu)`; b.disabled = coins < w.price;
+        b.onclick = () => { if (coins < w.price) return; coins -= w.price; saveCoins(coins); owned.add(w.id); curW = w.id; p.ammo = w.mag; p.rl = false; renderShop(); updateHUD(); };
       }
+      d.appendChild(b); grid.appendChild(d);
+    });
+    const addUtil = (title, desc, cost, fn) => {
+      const d = document.createElement("div"); d.className = "item";
+      d.innerHTML = `<h3>${title}</h3><small>${desc}</small>`;
+      const b = document.createElement("button"); b.textContent = `MUA (${cost} Xu)`; b.disabled = coins < cost;
+      b.onclick = () => { if (coins < cost) return; coins -= cost; saveCoins(coins); fn(); renderShop(); updateHUD(); };
+      d.appendChild(b); grid.appendChild(d);
+    };
+    addUtil("✚ Hồi Đầy Máu", "Hồi 100% HP bản thân & 2 đồng đội.", 100, () => { p.hp = p.maxHp; allies.forEach(a => { a.hp = a.maxHp; a.rev = 0; }); });
+    addUtil("🛡️ Sửa Rào Chắn", "Khôi phục Rào Chắn 5000 HP.", 150, () => { p.sh = p.maxSh; });
+  }
 
-      const WEAPONS = [
-        { id: "ak47", name: "AK-47", price: 0, dmg: 26, rate: 0.13, mag: 30, reload: 1.4, spread: 0.03, pellets: 1 },
-        { id: "mp5", name: "SMG MP5", price: 180, dmg: 18, rate: 0.08, mag: 40, reload: 1.2, spread: 0.045, pellets: 1 },
-        { id: "m1887", name: "Shotgun M1887", price: 320, dmg: 22, rate: 0.65, mag: 6, reload: 1.6, spread: 0.13, pellets: 6 },
-        { id: "awm", name: "AWM Sniper", price: 500, dmg: 145, rate: 0.95, mag: 5, reload: 1.9, spread: 0.005, pellets: 1 },
-        { id: "minigun", name: "Minigun", price: 850, dmg: 24, rate: 0.055, mag: 120, reload: 2.5, spread: 0.055, pellets: 1 }
-      ];
-      const BOSSES = [
-        { name: "Heo Rừng Khổng Lồ", hp: 700, spd: 3.1, dmg: 12, color: "#78350f", sz: 1.0, rw: 120 },
-        { name: "Sói Đầu Đàn", hp: 1100, spd: 4.0, dmg: 16, color: "#334155", sz: 1.15, rw: 180 },
-        { name: "Gấu Đột Biến", hp: 1700, spd: 2.9, dmg: 22, color: "#451a03", sz: 1.35, rw: 260 },
-        { name: "Chúa Tể Rừng Sâu", hp: 2500, spd: 3.5, dmg: 28, color: "#991b1b", sz: 1.5, rw: 380 }
-      ];
+  $("pauseBtn").onclick = () => togglePause(true);
+  $("resumeBtn").onclick = () => togglePause(false);
+  $("shieldBtn").onclick = () => { if (p.sh > 0) p.shOn = !p.shOn; else p.shOn = false; updateHUD(); };
+  const reload = () => { const w = getW(); if (!p.rl && p.ammo < w.mag) { p.rl = true; p.rlT = w.reload; } };
+  $("reloadBtn").onclick = reload;
 
-      let running = false, paused = false, wave = 1, coins = loadCoins(), curW = "ak47";
-      const owned = new Set(["ak47"]);
-      const p = { x: 0, y: 0, a: 0, hp: 100, maxHp: 100, sh: 5000, maxSh: 5000, shOn: false, ammo: 30, rl: false, rlT: 0, cd: 0, rec: 0 };
-      const WORLD_R = 45;
-      const trees = Array.from({ length: 38 }, () => {
-        const a = Math.random() * Math.PI * 2, d = 10 + Math.random() * (WORLD_R - 12);
-        return { x: Math.cos(a) * d, y: Math.sin(a) * d, r: 0.7 + Math.random() * 0.4, h: 4 + Math.random() * 2 };
-      });
-      const allies = [
-        { name: "Alpha", x: -2.2, y: -1.5, hp: 100, maxHp: 100, cd: 0, rev: 0, ox: -2.4, oy: 1.6 },
-        { name: "Bravo", x: 2.2, y: -1.5, hp: 100, maxHp: 100, cd: 0, rev: 0, ox: 2.4, oy: 1.6 }
-      ];
-      let boss = null, hitF = 0, muzF = 0;
+  let firing = false;
+  $("fireBtn").addEventListener("pointerdown", e => { e.preventDefault(); firing = true; });
+  window.addEventListener("pointerup", () => { firing = false; });
 
-      const getW = () => WEAPONS.find(w => w.id === curW) || WEAPONS[0];
-      const normA = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+  const joyZone = $("joyZone"), joyKnob = $("joyKnob");
+  let jId = null, jX = 0, jY = 0;
+  const moveJoy = (e) => {
+    const r = joyZone.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const cl = Math.min(Math.hypot(dx, dy), 36), a = Math.atan2(dy, dx);
+    jX = Math.cos(a) * cl / 36; jY = Math.sin(a) * cl / 36;
+    joyKnob.style.left = 36 + Math.cos(a) * cl + "px"; joyKnob.style.top = 36 + Math.sin(a) * cl + "px";
+  };
+  joyZone.addEventListener("pointerdown", e => { jId = e.pointerId; joyZone.setPointerCapture(e.pointerId); moveJoy(e); });
+  joyZone.addEventListener("pointermove", e => { if (e.pointerId === jId) moveJoy(e); });
+  joyZone.addEventListener("pointerup", e => { if (e.pointerId === jId) { jId = null; jX = 0; jY = 0; joyKnob.style.left = "36px"; joyKnob.style.top = "36px"; } });
 
-      function spawnBoss(w) {
-        const t = BOSSES[(w - 1) % BOSSES.length], m = 1 + Math.floor((w - 1) / BOSSES.length) * 0.65;
-        boss = {
-          name: "Màn " + w + ": " + t.name,
-          x: p.x + Math.cos(p.a) * 20, y: p.y + Math.sin(p.a) * 20,
-          hp: Math.round(t.hp * m), maxHp: Math.round(t.hp * m),
-          spd: t.spd, dmg: Math.round(t.dmg * (1 + (w - 1) * 0.1)),
-          color: t.color, sz: t.sz, rw: Math.round(t.rw * m), atk: 1.0
-        };
-        allies.forEach(al => { al.hp = al.maxHp; al.rev = 0; });
-        $("bossName").textContent = boss.name;
+  let lId = null, lX = 0;
+  canvas.addEventListener("pointerdown", e => { if (e.clientX > W * 0.3) { lId = e.pointerId; lX = e.clientX; } });
+  canvas.addEventListener("pointermove", e => { if (e.pointerId === lId) { p.a += (e.clientX - lX) * 0.0065; lX = e.clientX; } });
+  canvas.addEventListener("pointerup", e => { if (e.pointerId === lId) lId = null; });
+
+  const keys = {};
+  window.addEventListener("keydown", e => { keys[e.code] = true; if (e.code === "KeyP" || e.code === "Escape") togglePause(); if (e.code === "KeyE") $("shieldBtn").click(); if (e.code === "KeyR") reload(); });
+  window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+  function shoot() {
+    const w = getW();
+    if (p.rl || p.cd > 0) return;
+    if (p.ammo <= 0) { reload(); return; }
+    p.ammo--; p.cd = w.rate; p.rec = 14; muzF = 0.06; beep(180, 0.07);
+    if (boss) {
+      const d = Math.hypot(boss.x - p.x, boss.y - p.y), a = normA(Math.atan2(boss.y - p.y, boss.x - p.x) - p.a);
+      const win = Math.max(0.12, (boss.sz * 0.9) / Math.max(d, 1));
+      for (let i = 0; i < w.pellets; i++) {
+        if (Math.abs(a + (Math.random() - 0.5) * w.spread) <= win) { boss.hp -= w.dmg; hitF = 0.1; }
       }
+      if (boss.hp <= 0) { coins += boss.rw; saveCoins(coins); wave++; spawnBoss(wave); }
+    }
+    if (p.ammo <= 0) reload();
+  }
 
-      function updateHUD() {
-        $("hpFill").style.width = Math.max(0, p.hp / p.maxHp * 100) + "%";
-        $("hpText").textContent = Math.max(0, Math.round(p.hp)) + "/" + p.maxHp;
-        $("shieldFill").style.width = Math.max(0, p.sh / p.maxSh * 100) + "%";
-        $("shieldText").textContent = Math.max(0, Math.round(p.sh));
-        $("coinText").textContent = coins;
-        const w = getW();
-        $("ammoInfo").textContent = p.rl ? w.name + " | Đang nạp..." : w.name + " | " + p.ammo + "/" + w.mag;
-        if (boss) $("bossFill").style.width = Math.max(0, boss.hp / boss.maxHp * 100) + "%";
-        $("ally0Fill").style.width = Math.max(0, allies[0].hp / allies[0].maxHp * 100) + "%";
-        $("ally1Fill").style.width = Math.max(0, allies[1].hp / allies[1].maxHp * 100) + "%";
-        $("shieldBtn").classList.toggle("active", p.shOn);
-      }
+  function step(dt) {
+    if (!running || paused) return;
+    let mf = -jY, ms = jX;
+    if (keys.KeyW || keys.ArrowUp) mf += 1; if (keys.KeyS || keys.ArrowDown) mf -= 1;
+    if (keys.KeyD) ms += 1; if (keys.KeyA) ms -= 1;
+    if (keys.ArrowLeft) p.a -= 2.2 * dt; if (keys.ArrowRight) p.a += 2.2 * dt;
+    const nx = p.x + (Math.cos(p.a) * mf - Math.sin(p.a) * ms) * 7.5 * dt;
+    const ny = p.y + (Math.sin(p.a) * mf + Math.cos(p.a) * ms) * 7.5 * dt;
+    if (Math.hypot(nx, ny) < WORLD_R - 2) { p.x = nx; p.y = ny; }
 
-      window.startE5O = function () {
-        startScreen.classList.add("hidden"); startScreen.style.display = "none";
-        gameOverScreen.classList.add("hidden"); gameOverScreen.style.display = "none";
-        pauseScreen.classList.add("hidden"); pauseScreen.style.display = "none";
-        hud.classList.remove("hidden"); hud.style.display = "block";
-        running = true; paused = false; wave = 1;
-        p.x = 0; p.y = 0; p.a = 0; p.hp = 100; p.sh = 5000; p.shOn = false;
-        p.ammo = getW().mag; p.rl = false; p.cd = 0;
-        spawnBoss(wave); updateHUD();
-      };
+    if (p.cd > 0) p.cd -= dt;
+    if (p.rl) { p.rlT -= dt; if (p.rlT <= 0) { p.rl = false; p.ammo = getW().mag; } }
+    if (firing || keys.Space) shoot();
+    if (p.rec > 0) p.rec = Math.max(0, p.rec - 65 * dt);
+    if (muzF > 0) muzF -= dt; if (hitF > 0) hitF -= dt;
 
-      function togglePause(force) {
-        if (!running) return;
-        paused = typeof force === "boolean" ? force : !paused;
-        pauseScreen.classList.toggle("hidden", !paused);
-        pauseScreen.style.display = paused ? "flex" : "none";
-        if (paused) renderShop();
-      }
-
-      function renderShop() {
-        $("shopCoinText").textContent = coins;
-        const grid = $("shopGrid"); grid.innerHTML = "";
-        WEAPONS.forEach(w => {
-          const d = document.createElement("div"); d.className = "item";
-          d.innerHTML = `<h3>${w.name}</h3><small>ST: ${w.dmg}${w.pellets > 1 ? "x" + w.pellets : ""} | Băng: ${w.mag}</small>`;
-          const b = document.createElement("button");
-          if (curW === w.id) { b.textContent = "ĐANG DÙNG"; b.className = "eq"; b.disabled = true; }
-          else if (owned.has(w.id)) {
-            b.textContent = "TRANG BỊ"; b.className = "ow";
-            b.onclick = () => { curW = w.id; p.ammo = w.mag; p.rl = false; renderShop(); updateHUD(); };
-          } else {
-            b.textContent = `MUA (${w.price} Xu)`; b.disabled = coins < w.price;
-            b.onclick = () => { if (coins < w.price) return; coins -= w.price; saveCoins(coins); owned.add(w.id); curW = w.id; p.ammo = w.mag; p.rl = false; renderShop(); updateHUD(); };
+    if (boss) {
+      const dx = p.x - boss.x, dy = p.y - boss.y, d = Math.hypot(dx, dy);
+      if (d > 2.8) { boss.x += dx / d * boss.spd * dt; boss.y += dy / d * boss.spd * dt; }
+      else {
+        boss.atk -= dt;
+        if (boss.atk <= 0) {
+          boss.atk = 0.9;
+          if (p.shOn && p.sh > 0) { p.sh = Math.max(0, p.sh - boss.dmg * 12); if (p.sh <= 0) p.shOn = false; }
+          else {
+            p.hp -= boss.dmg;
+            if (p.hp <= 0) {
+              running = false; hud.classList.add("hidden"); hud.style.display = "none";
+              gameOverScreen.classList.remove("hidden"); gameOverScreen.style.display = "flex";
+              $("gameOverStats").textContent = "Màn đạt được: " + wave + " | Xu: " + coins;
+            }
           }
-          d.appendChild(b); grid.appendChild(d);
-        });
-        const addUtil = (title, desc, cost, fn) => {
-          const d = document.createElement("div"); d.className = "item";
-          d.innerHTML = `<h3>${title}</h3><small>${desc}</small>`;
-          const b = document.createElement("button"); b.textContent = `MUA (${cost} Xu)`; b.disabled = coins < cost;
-          b.onclick = () => { if (coins < cost) return; coins -= cost; saveCoins(coins); fn(); renderShop(); updateHUD(); };
-          d.appendChild(b); grid.appendChild(d);
-        };
-        addUtil("✚ Hồi Đầy Máu", "Hồi 100% HP bản thân & 2 đồng đội.", 100, () => { p.hp = p.maxHp; allies.forEach(a => { a.hp = a.maxHp; a.rev = 0; }); });
-        addUtil("🛡️ Sửa Rào Chắn", "Khôi phục Rào Chắn 5000 HP.", 150, () => { p.sh = p.maxSh; });
-      }
-
-      $("pauseBtn").onclick = () => togglePause(true);
-      $("resumeBtn").onclick = () => togglePause(false);
-      $("shieldBtn").onclick = () => { if (p.sh > 0) p.shOn = !p.shOn; else p.shOn = false; updateHUD(); };
-      const reload = () => { const w = getW(); if (!p.rl && p.ammo < w.mag) { p.rl = true; p.rlT = w.reload; } };
-      $("reloadBtn").onclick = reload;
-
-      let firing = false;
-      $("fireBtn").addEventListener("pointerdown", e => { e.preventDefault(); firing = true; });
-      window.addEventListener("pointerup", () => { firing = false; });
-
-      const joyZone = $("joyZone"), joyKnob = $("joyKnob");
-      let jId = null, jX = 0, jY = 0;
-      const moveJoy = (e) => {
-        const r = joyZone.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-        const cl = Math.min(Math.hypot(dx, dy), 36), a = Math.atan2(dy, dx);
-        jX = Math.cos(a) * cl / 36; jY = Math.sin(a) * cl / 36;
-        joyKnob.style.left = 36 + Math.cos(a) * cl + "px"; joyKnob.style.top = 36 + Math.sin(a) * cl + "px";
-      };
-      joyZone.addEventListener("pointerdown", e => { jId = e.pointerId; joyZone.setPointerCapture(e.pointerId); moveJoy(e); });
-      joyZone.addEventListener("pointermove", e => { if (e.pointerId === jId) moveJoy(e); });
-      joyZone.addEventListener("pointerup", e => { if (e.pointerId === jId) { jId = null; jX = 0; jY = 0; joyKnob.style.left = "36px"; joyKnob.style.top = "36px"; } });
-
-      let lId = null, lX = 0;
-      canvas.addEventListener("pointerdown", e => { if (e.clientX > W * 0.3) { lId = e.pointerId; lX = e.clientX; } });
-      canvas.addEventListener("pointermove", e => { if (e.pointerId === lId) { p.a += (e.clientX - lX) * 0.0065; lX = e.clientX; } });
-      canvas.addEventListener("pointerup", e => { if (e.pointerId === lId) lId = null; });
-
-      const keys = {};
-      window.addEventListener("keydown", e => { keys[e.code] = true; if (e.code === "KeyP" || e.code === "Escape") togglePause(); if (e.code === "KeyE") $("shieldBtn").click(); if (e.code === "KeyR") reload(); });
-      window.addEventListener("keyup", e => { keys[e.code] = false; });
-
-      function shoot() {
-        const w = getW();
-        if (p.rl || p.cd > 0) return;
-        if (p.ammo <= 0) { reload(); return; }
-        p.ammo--; p.cd = w.rate; p.rec = 14; muzF = 0.06; beep(180, 0.07);
-        if (boss) {
-          const d = Math.hypot(boss.x - p.x, boss.y - p.y), a = normA(Math.atan2(boss.y - p.y, boss.x - p.x) - p.a);
-          const win = Math.max(0.12, (boss.sz * 0.9) / Math.max(d, 1));
-          for (let i = 0; i < w.pellets; i++) {
-            if (Math.abs(a + (Math.random() - 0.5) * w.spread) <= win) { boss.hp -= w.dmg; hitF = 0.1; }
-          }
-          if (boss.hp <= 0) { coins += boss.rw; saveCoins(coins); wave++; spawnBoss(wave); }
         }
-        if (p.ammo <= 0) reload();
       }
+    }
 
-      function step(dt) {
-        if (!running || paused) return;
-        let mf = -jY, ms = jX;
-        if (keys.KeyW || keys.ArrowUp) mf += 1; if (keys.KeyS || keys.ArrowDown) mf -= 1;
-        if (keys.KeyD) ms += 1; if (keys.KeyA) ms -= 1;
-        if (keys.ArrowLeft) p.a -= 2.2 * dt; if (keys.ArrowRight) p.a += 2.2 * dt;
-        const nx = p.x + (Math.cos(p.a) * mf - Math.sin(p.a) * ms) * 7.5 * dt;
-        const ny = p.y + (Math.sin(p.a) * mf + Math.cos(p.a) * ms) * 7.5 * dt;
-        if (Math.hypot(nx, ny) < WORLD_R - 2) { p.x = nx; p.y = ny; }
+    allies.forEach(a => {
+      if (a.hp <= 0) { a.rev += dt; if (a.rev >= 15) { a.hp = a.maxHp; a.rev = 0; } return; }
+      const tx = p.x + Math.cos(p.a) * (-a.oy) - Math.sin(p.a) * a.ox, ty = p.y + Math.sin(p.a) * (-a.oy) + Math.cos(p.a) * a.ox;
+      const d = Math.hypot(tx - a.x, ty - a.y);
+      if (d > 0.6) { a.x += (tx - a.x) / d * 6.5 * dt; a.y += (ty - a.y) / d * 6.5 * dt; }
+      a.cd -= dt;
+      if (boss && a.cd <= 0) {
+        a.cd = 0.25; boss.hp -= 6;
+        if (boss.hp <= 0) { coins += boss.rw; saveCoins(coins); wave++; spawnBoss(wave); }
+      }
+    });
+    updateHUD();
+  }
 
-        if (p.cd > 0) p.cd -= dt;
-        if (p.rl) { p.rlT -= dt; if (p.rlT <= 0) { p.rl = false; p.ammo = getW().mag; } }
-        if (firing || keys.Space) shoot();
-        if (p.rec > 0) p.rec = Math.max(0, p.rec - 65 * dt);
-        if (muzF > 0) muzF -= dt; if (hitF > 0) hitF -= dt;
+  function render() {
+    ctx.fillStyle = "#0b2419"; ctx.fillRect(0, 0, W, H * 0.5);
+    ctx.fillStyle = "#081710"; ctx.fillRect(0, H * 0.5, W, H * 0.5);
+    const fov = 1.1, list = [];
+    trees.forEach(t => { const d = Math.hypot(t.x - p.x, t.y - p.y), a = normA(Math.atan2(t.y - p.y, t.x - p.x) - p.a); if (Math.abs(a) < 0.75 && d > 0.6) list.push({ t: "tree", d, a, o: t }); });
+    allies.forEach(al => { if (al.hp <= 0) return; const d = Math.hypot(al.x - p.x, al.y - p.y), a = normA(Math.atan2(al.y - p.y, al.x - p.x) - p.a); if (Math.abs(a) < 0.75 && d > 0.5) list.push({ t: "ally", d, a, o: al }); });
+    if (boss) { const d = Math.hypot(boss.x - p.x, boss.y - p.y), a = normA(Math.atan2(boss.y - p.y, boss.x - p.x) - p.a); if (Math.abs(a) < 0.8 && d > 0.5) list.push({ t: "boss", d, a, o: boss }); }
+    list.sort((a, b) => b.d - a.d);
 
-        if (boss) {
-          const dx = p.x - boss.x, dy = p.y - 
+    list.forEach(it => {
+      const sx = W * 0.5 + (it.a / fov) * W, sc = (H * 0.9) / it.d;
+      if (it.t === "tree") {
+        const tw = sc * it.o.r * 0.6, th = sc * it.o.h;
+        ctx.fillStyle = "#2b1d12"; ctx.fillRect(sx - tw / 2, H * 0.5 - th * 0.25, tw, th * 0.7);
+        ctx.fillStyle = "#0b3d24"; ctx.beginPath(); ctx.arc(sx, H * 0.5 - th * 0.28, tw * 2, 0, Math.PI * 2); ctx.fill();
+      } else if (it.t === "ally") {
+        const aw = sc * 0.55, ah = sc * 1.15;
+        ctx.fillStyle = "#1d4ed8"; ctx.fillRect(sx - aw / 2, H * 0.5 - ah * 0.25, aw, ah * 0.65);
+        ctx.fillStyle = "#fff"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText(it.o.name + " (MP5)", sx, H * 0.5 - ah * 0.45);
+      } else {
+        const bw = sc * 1.15 * it.o.sz, bh = sc * 1.45 * it.o.sz;
+        ctx.fillStyle = hitF > 0 ? "#ef4444" : it.o.color; ctx.fillRect(sx - bw / 2, H * 0.5 - bh * 0.35, bw, bh * 0.75);
+      }
+    });
+
+    if (p.shOn && p.sh > 0) { ctx.fillStyle = "rgba(6,182,212,0.14)"; ctx.fillRect(0, 0, W, H); }
+    const gx = W * 0.58, gy = H - 70 + p.rec;
+    ctx.fillStyle = "#3b2314"; ctx.fillRect(gx - 18, gy - 10, 42, 70);
+    ctx.fillStyle = "#1f2937"; ctx.fillRect(gx - 8, gy - 75, 22, 85);
+    if (muzF > 0) { ctx.fillStyle = "#fde047"; ctx.beginPath(); ctx.arc(gx + 3, gy - 82, 22, 0, Math.PI * 2); ctx.fill(); }
+
+    mmCtx.clearRect(0, 0, 92, 92); mmCtx.fillStyle = "rgba(5,15,10,0.85)"; mmCtx.fillRect(0, 0, 92, 92);
+    const ms = 42 / WORLD_R;
+    mmCtx.fillStyle = "#10b981"; mmCtx.beginPath(); mmCtx.arc(46 + p.x * ms, 46 + p.y * ms, 3.5, 0, Math.PI * 2); mmCtx.fill();
+    allies.forEach(a => { if (a.hp > 0) { mmCtx.fillStyle = "#3b82f6"; mmCtx.beginPath(); mmCtx.arc(46 + a.x * ms, 46 + a.y * ms, 3, 0, Math.PI * 2); mmCtx.fill(); } });
+    if (boss) { mmCtx.fillStyle = "#ef4444"; mmCtx.beginPath(); mmCtx.arc(46 + boss.x * ms, 46 + boss.y * ms, 4.5, 0, Math.PI * 2); mmCtx.fill(); }
+  }
+
+  let lastT = performance.now();
+  function loop(now) { const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; step(dt); render(); requestAnimationFrame(loop); }
+  requestAnimationFrame(loop);
+})();
