@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E5O AI Assistant</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #121826;
+      --border: #1f2a44;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #06b6d4;
+      --accent-hover: #0891b2;
+      --user-msg: #1e293b;
+      --ai-msg: #0f172a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--accent);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      background: var(--border);
+      color: var(--text);
+      border: 1px solid #2b3b5f;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      background: #273554;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #061018;
+      border: none;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    #apiBar {
+      background: #0f1624;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    #apiBar input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+    }
+
+    #chatBox {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .msg {
+      max-width: 85%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      line-height: 1.5;
+      font-size: 0.95rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: var(--accent);
+      color: #061018;
+      font-weight: 500;
+      border-bottom-right-radius: 2px;
+    }
+
+    .msg.ai {
+      align-self: flex-start;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 2px;
+    }
+
+    .msg.error {
+      border-color: #ef4444;
+      color: #fca5a5;
+    }
+
+    .input-area {
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      gap: 8px;
+    }
+
+    #userInput {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    #userInput:focus {
+      border-color: var(--accent);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">E5O AI Assistant</div>
+    <div class="header-actions">
+      <button id="toggleKeyBtn" type="button">API Key</button>
+      <button id="clearBtn" type="button">Xóa chat</button>
+    </div>
+  </header>
+
+  <div id="apiBar">
+    <input id="apiKeyInput" type="password" placeholder="Dán Gemini API Key (AIza...) vào đây" />
+    <button id="saveKeyBtn" class="btn-primary" type="button">Lưu</button>
+  </div>
+
+  <div id="chatBox">
+    <div class="msg ai">Xin chào! Hãy bấm nút "API Key" ở góc trên để dán Gemini API Key của bạn vào là có thể bắt đầu chat ngay.</div>
+  </div>
+
+  <form id="chatForm" class="input-area">
+    <input id="userInput" type="text" placeholder="Nhập tin nhắn..." autocomplete="off" />
+    <button id="sendBtn" class="btn-primary" type="submit">Gửi</button>
+  </form>
+
+  <script>
+    const KEY_STORAGE = "e5o_gemini_api_key";
+    const apiBar = document.getElementById("apiBar");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const saveKeyBtn = document.getElementById("saveKeyBtn");
+    const toggleKeyBtn = document.getElementById("toggleKeyBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const chatBox = document.getElementById("chatBox");
+    const chatForm = document.getElementById("chatForm");
+    const userInput = document.getElementById("userInput");
+    const sendBtn = document.getElementById("sendBtn");
+
+    let apiKey = localStorage.getItem(KEY_STORAGE) || "";
+    if (apiKey) {
+      apiKeyInput.value = apiKey;
+      apiBar.classList.add("hidden");
+    }
+
+    toggleKeyBtn.addEventListener("click", () => {
+      apiBar.classList.toggle("hidden");
+    });
+
+    saveKeyBtn.addEventListener("click", () => {
+      apiKey = apiKeyInput.value.trim();
+      if (!apiKey) return;
+      localStorage.setItem(KEY_STORAGE, apiKey);
+      apiBar.classList.add("hidden");
+      addMessage("Đã lưu API Key! Bạn có thể bắt đầu chat.", "ai");
+    });
+
+    clearBtn.addEventListener("click", () => {
+      chatBox.innerHTML = "";
+      addMessage("Đã xóa lịch sử trò chuyện.", "ai");
+    });
+
+    function addMessage(text, role, isError = false) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}` + (isError ? " error" : "");
+      div.textContent = text;
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+      return div;
+    }
+
+    chatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = userInput.value.trim();
+      if (!text) return;
+
+      if (!apiKey) {
+        apiBar.classList.remove("hidden");
+        addMessage("Bạn chưa nhập Gemini API Key. Hãy dán key rồi bấm Lưu nhé.", "ai", true);
+        return;
+      }
+
+      addMessage(text, "user");
+      userInput.value = "";
+      sendBtn.disabled = true;
+      const loadingMsg = addMessage("Đang suy nghĩ...", "ai");
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text }] }]
+            })
+          }
+        );
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error?.message || "Lỗi kết nối API");
+        }
+
+        const reply =
+          data.candidates?.[0]?.content?.parts?.[0]?.text ||
+          "Không nhận được phản hồi từ AI.";
+        loadingMsg.textContent = reply;
+      } catch (err) {
+        loadingMsg.textContent = "Lỗi: " + err.message;
+        loadingMsg.classList.add("error");
+      } finally {
+        sendBtn.disabled = false;
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+    });
+  </script>
+</body>
+</html>
