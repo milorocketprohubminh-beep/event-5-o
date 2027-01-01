@@ -2,282 +2,672 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>E5O AI Assistant</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Rừng Sâu: Thợ Săn AK-47 (FPS 360°)</title>
   <style>
     :root {
-      --bg: #0b0f19;
-      --card: #121826;
-      --border: #1f2a44;
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --accent: #06b6d4;
-      --accent-hover: #0891b2;
+      --bg: #07110d;
+      --panel: rgba(9, 20, 15, 0.84);
+      --border: rgba(52, 211, 153, 0.35);
+      --accent: #10b981;
+      --cyan: #06b6d4;
+      --gold: #f59e0b;
+      --danger: #ef4444;
+      --text: #ecfdf5;
     }
 
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    body {
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
       background: var(--bg);
       color: var(--text);
-      height: 100dvh;
-      display: flex;
-      flex-direction: column;
+      touch-action: none;
     }
 
-    header {
-      background: var(--card);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #0d1f16;
+    }
+
+    /* Crosshair */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 26px;
+      height: 26px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 5;
+    }
+    #crosshair::before, #crosshair::after {
+      content: "";
+      position: absolute;
+      background: rgba(52, 211, 153, 0.9);
+      box-shadow: 0 0 6px #10b981;
+    }
+    #crosshair::before {
+      width: 2px;
+      height: 18px;
+      left: 12px;
+      top: 4px;
+    }
+    #crosshair::after {
+      height: 2px;
+      width: 18px;
+      top: 12px;
+      left: 4px;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-top-left {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 190px;
+    }
+
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 8px;
+      backdrop-filter: blur(4px);
+    }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .bar {
+      width: 100%;
+      height: 8px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.1s linear;
+    }
+
+    .hp-fill { background: linear-gradient(90deg, #16a34a, #4ade80); }
+    .shield-fill { background: linear-gradient(90deg, #0284c7, #22d3ee); }
+    .boss-fill { background: linear-gradient(90deg, #b91c1c, #f97316); }
+    .ally-fill { background: linear-gradient(90deg, #2563eb, #60a5fa); }
+
+    .ally-row {
       display: flex;
       align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      margin-top: 4px;
+    }
+    .ally-row .bar { height: 5px; flex: 1; }
+
+    /* Boss HUD */
+    #bossHud {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(360px, 46vw);
+      background: rgba(20, 8, 8, 0.85);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      border-radius: 10px;
+      padding: 6px 10px;
+      text-align: center;
+    }
+    #bossName {
+      font-size: 12px;
+      font-weight: 800;
+      color: #fca5a5;
+      margin-bottom: 4px;
+      letter-spacing: 0.4px;
+    }
+
+    /* Top Right */
+    .hud-top-right {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+
+    .top-buttons {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .hud-btn {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .hud-btn:active { transform: scale(0.95); }
+
+    .coin-badge {
+      background: rgba(30, 20, 5, 0.86);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+      border-radius: 9px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    #minimap {
+      width: 96px;
+      height: 96px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(5, 14, 10, 0.8);
+    }
+
+    /* Controls */
+    #joystickZone {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: rgba(16, 185, 129, 0.12);
+      border: 2px solid rgba(52, 211, 153, 0.4);
+      pointer-events: auto;
+      z-index: 15;
+    }
+    #joystickKnob {
+      position: absolute;
+      width: 48px;
+      height: 48px;
+      left: 36px;
+      top: 36px;
+      border-radius: 50%;
+      background: rgba(52, 211, 153, 0.55);
+      border: 2px solid #a7f3d0;
+    }
+
+    .right-controls {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      pointer-events: auto;
+      z-index: 15;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .ctrl-btn {
+      border: none;
+      border-radius: 14px;
+      font-weight: 800;
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    }
+    .ctrl-btn:active { transform: scale(0.94); }
+
+    #fireBtn {
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ef4444, #991b1b);
+      border: 3px solid #fca5a5;
+      font-size: 14px;
+    }
+
+    #reloadBtn {
+      padding: 10px 12px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid #94a3b8;
+      font-size: 12px;
+    }
+
+    #shieldBtn {
+      padding: 10px 12px;
+      background: rgba(8, 51, 68, 0.9);
+      border: 1px solid #22d3ee;
+      color: #67e8f9;
+      font-size: 12px;
+    }
+    #shieldBtn.active {
+      background: #06b6d4;
+      color: #041e27;
+      box-shadow: 0 0 14px #22d3ee;
+    }
+
+    #ammoInfo {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    /* Screens & Modals */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 10, 8, 0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .overlay h1 {
+      font-size: clamp(24px, 5vw, 38px);
+      color: #34d399;
+      text-shadow: 0 0 16px rgba(16, 185, 129, 0.5);
+      margin-bottom: 10px;
+    }
+
+    .overlay p {
+      color: #a7f3d0;
+      font-size: 14px;
+      max-width: 500px;
+      line-height: 1.5;
+      margin-bottom: 18px;
+    }
+
+    .big-btn {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #022c22;
+      border: none;
+      padding: 14px 36px;
+      border-radius: 14px;
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.45);
+    }
+    .big-btn:active { transform: scale(0.95); }
+
+    .modal-box {
+      width: min(560px, 94vw);
+      max-height: 86vh;
+      overflow-y: auto;
+      background: #0b1913;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .modal-header {
+      display: flex;
       justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 10px;
     }
 
-    .brand {
-      font-weight: 700;
-      font-size: 1.05rem;
-      color: var(--accent);
-    }
-
-    .header-actions {
-      display: flex;
-      gap: 8px;
-    }
-
-    button {
-      background: var(--border);
-      color: var(--text);
-      border: 1px solid #2b3b5f;
-      padding: 7px 12px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 0.85rem;
-      transition: 0.2s;
-    }
-
-    button:hover {
-      background: #273554;
-    }
-
-    .btn-primary {
-      background: var(--accent);
-      color: #061018;
-      border: none;
-      font-weight: 600;
-    }
-
-    .btn-primary:hover {
-      background: var(--accent-hover);
-    }
-
-    #apiBar {
-      background: #0f1624;
-      border-bottom: 1px solid var(--border);
-      padding: 10px 16px;
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-
-    #apiBar input {
-      flex: 1;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 8px 10px;
-      border-radius: 8px;
-      font-size: 0.85rem;
-    }
-
-    #chatBox {
-      flex: 1;
-      overflow-y: auto;
-      padding: 16px;
+    .shop-item {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(52, 211, 153, 0.25);
+      border-radius: 12px;
+      padding: 10px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      justify-content: space-between;
+      gap: 6px;
+      text-align: left;
     }
+    .shop-item h3 { font-size: 13px; color: #6ee7b7; }
+    .shop-item small { font-size: 11px; color: #cbd5e1; line-height: 1.3; }
+    .shop-item button {
+      width: 100%;
+      padding: 7px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+      background: #f59e0b;
+      color: #1c1917;
+    }
+    .shop-item button.equipped { background: #10b981; color: #022c22; }
+    .shop-item button.owned { background: #3b82f6; color: #fff; }
+    .shop-item button:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    .msg {
-      max-width: 85%;
-      padding: 10px 14px;
+    .hidden { display: none !important; }
+
+    #rotateHint {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.92);
+      border: 1px solid #f59e0b;
+      color: #fde68a;
+      padding: 16px 20px;
       border-radius: 12px;
-      line-height: 1.5;
-      font-size: 0.95rem;
-      white-space: pre-wrap;
-      word-break: break-word;
+      z-index: 100;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 700;
     }
-
-    .msg.user {
-      align-self: flex-end;
-      background: var(--accent);
-      color: #061018;
-      font-weight: 500;
-      border-bottom-right-radius: 2px;
-    }
-
-    .msg.ai {
-      align-self: flex-start;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-bottom-left-radius: 2px;
-    }
-
-    .msg.error {
-      border-color: #ef4444;
-      color: #fca5a5;
-    }
-
-    .input-area {
-      background: var(--card);
-      border-top: 1px solid var(--border);
-      padding: 12px 16px;
-      display: flex;
-      gap: 8px;
-    }
-
-    #userInput {
-      flex: 1;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 10px 12px;
-      border-radius: 10px;
-      font-size: 0.95rem;
-      outline: none;
-    }
-
-    #userInput:focus {
-      border-color: var(--accent);
-    }
-
-    .hidden {
-      display: none !important;
+    @media (orientation: portrait) and (max-width: 600px) {
+      #rotateHint { display: block; }
     }
   </style>
 </head>
 <body>
+  <canvas id="gameCanvas"></canvas>
+  <div id="crosshair"></div>
 
-  <header>
-    <div class="brand">E5O AI Assistant</div>
-    <div class="header-actions">
-      <button id="toggleKeyBtn" type="button">API Key</button>
-      <button id="clearBtn" type="button">Xóa chat</button>
+  <div id="hud" class="hidden">
+    <div class="hud-top-left">
+      <div class="stat-card">
+        <div class="bar-label"><span>MÁU</span><span id="hpText">100/100</span></div>
+        <div class="bar"><div id="hpFill" class="bar-fill hp-fill"></div></div>
+        <div class="bar-label" style="margin-top:5px;"><span>🛡️ RÀO CHẮN</span><span id="shieldText">5000</span></div>
+        <div class="bar"><div id="shieldFill" class="bar-fill shield-fill"></div></div>
+      </div>
+
+      <div class="stat-card">
+        <div class="bar-label" style="margin-bottom:2px;"><span>ĐỒNG ĐỘI MP5</span></div>
+        <div class="ally-row">
+          <span>Alpha</span>
+          <div class="bar"><div id="ally0Fill" class="bar-fill ally-fill"></div></div>
+        </div>
+        <div class="ally-row">
+          <span>Bravo</span>
+          <div class="bar"><div id="ally1Fill" class="bar-fill ally-fill"></div></div>
+        </div>
+      </div>
     </div>
-  </header>
 
-  <div id="apiBar">
-    <input id="apiKeyInput" type="password" placeholder="Dán Gemini API Key vào đây" />
-    <button id="saveKeyBtn" class="btn-primary" type="button">Lưu</button>
+    <div id="bossHud">
+      <div id="bossName">Màn 1: Heo Rừng Khổng Lồ</div>
+      <div class="bar"><div id="bossFill" class="bar-fill boss-fill"></div></div>
+    </div>
+
+    <div class="hud-top-right">
+      <div class="top-buttons">
+        <div class="coin-badge">🪙 <span id="coinText">0</span></div>
+        <button id="pauseBtn" class="hud-btn" type="button">⏸ TẠM DỪNG</button>
+      </div>
+      <canvas id="minimap" width="96" height="96"></canvas>
+    </div>
+
+    <div id="joystickZone"><div id="joystickKnob"></div></div>
+
+    <div class="right-controls">
+      <div id="ammoInfo">AK-47 | 30/30</div>
+      <div class="action-row">
+        <button id="shieldBtn" class="ctrl-btn" type="button">🛡️ RÀO CHẮN</button>
+        <button id="reloadBtn" class="ctrl-btn" type="button">🔄 NẠP</button>
+        <button id="fireBtn" class="ctrl-btn" type="button">BẮN</button>
+      </div>
+    </div>
   </div>
 
-  <div id="chatBox">
-    <div class="msg ai">Xin chào! Hãy bấm nút "API Key" ở góc trên để dán Gemini API Key của bạn vào là có thể bắt đầu chat ngay.</div>
+  <!-- Start Screen -->
+  <div id="startScreen" class="overlay">
+    <h1>RỪNG SÂU: THỢ SĂN AK-47</h1>
+    <p>
+      Game bắn súng FPS 360° trong rừng rậm.<br>
+      Joystick trái để chạy • Kéo bên phải để xoay camera • 2 đồng đội AI cầm MP5 yểm trợ •
+      Rào chắn năng lượng 5000 HP • Bấm <b>⏸ TẠM DỪNG</b> để vào Cửa Hàng mua súng!
+    </p>
+    <button id="startBtn" class="big-btn" type="button">CHƠI</button>
   </div>
 
-  <form id="chatForm" class="input-area">
-    <input id="userInput" type="text" placeholder="Nhập tin nhắn..." autocomplete="off" />
-    <button id="sendBtn" class="btn-primary" type="submit">Gửi</button>
-  </form>
+  <!-- Pause / Shop Modal -->
+  <div id="pauseScreen" class="overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 style="color:#34d399;">⏸ TẠM DỪNG & CỬA HÀNG</h2>
+        <div class="coin-badge">🪙 <span id="shopCoinText">0</span></div>
+      </div>
+      <div id="shopGrid" class="shop-grid"></div>
+      <div style="margin-top:14px; display:flex; justify-content:center; gap:10px;">
+        <button id="resumeBtn" class="big-btn" style="padding:10px 26px; font-size:15px;" type="button">TIẾP TỤC</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div id="gameOverScreen" class="overlay hidden">
+    <h1 style="color:#ef4444;">BẠN ĐÃ GỤC NGÃ</h1>
+    <p id="gameOverStats">Màn đạt được: 1</p>
+    <button id="restartBtn" class="big-btn" type="button">CHƠI LẠI</button>
+  </div>
+
+  <div id="rotateHint">📱 Hãy xoay ngang điện thoại để bắn FPS mượt nhất!</div>
 
   <script>
-    const KEY_STORAGE = "e5o_gemini_api_key";
-    const MODEL_NAME = "gemini-3.8-flash";
+    (function () {
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const mmCanvas = document.getElementById("minimap");
+      const mmCtx = mmCanvas.getContext("2d");
 
-    const apiBar = document.getElementById("apiBar");
-    const apiKeyInput = document.getElementById("apiKeyInput");
-    const saveKeyBtn = document.getElementById("saveKeyBtn");
-    const toggleKeyBtn = document.getElementById("toggleKeyBtn");
-    const clearBtn = document.getElementById("clearBtn");
-    const chatBox = document.getElementById("chatBox");
-    const chatForm = document.getElementById("chatForm");
-    const userInput = document.getElementById("userInput");
-    const sendBtn = document.getElementById("sendBtn");
+      const hud = document.getElementById("hud");
+      const startScreen = document.getElementById("startScreen");
+      const pauseScreen = document.getElementById("pauseScreen");
+      const gameOverScreen = document.getElementById("gameOverScreen");
 
-    let apiKey = localStorage.getItem(KEY_STORAGE) || "";
-    if (apiKey) {
-      apiKeyInput.value = apiKey;
-      apiBar.classList.add("hidden");
-    }
+      const hpFill = document.getElementById("hpFill");
+      const hpText = document.getElementById("hpText");
+      const shieldFill = document.getElementById("shieldFill");
+      const shieldText = document.getElementById("shieldText");
+      const bossNameEl = document.getElementById("bossName");
+      const bossFill = document.getElementById("bossFill");
+      const coinText = document.getElementById("coinText");
+      const shopCoinText = document.getElementById("shopCoinText");
+      const ammoInfo = document.getElementById("ammoInfo");
+      const shieldBtn = document.getElementById("shieldBtn");
+      const ally0Fill = document.getElementById("ally0Fill");
+      const ally1Fill = document.getElementById("ally1Fill");
 
-    toggleKeyBtn.addEventListener("click", () => {
-      apiBar.classList.toggle("hidden");
-    });
+      let W = 0, H = 0;
+      function resize() {
+        W = canvas.width = window.innerWidth;
+        H = canvas.height = window.innerHeight;
+      }
+      window.addEventListener("resize", resize);
+      resize();
 
-    saveKeyBtn.addEventListener("click", () => {
-      apiKey = apiKeyInput.value.trim();
-      if (!apiKey) return;
-      localStorage.setItem(KEY_STORAGE, apiKey);
-      apiBar.classList.add("hidden");
-      addMessage("Đã lưu API Key! Bạn có thể bắt đầu chat.", "ai");
-    });
-
-    clearBtn.addEventListener("click", () => {
-      chatBox.innerHTML = "";
-      addMessage("Đã xóa lịch sử trò chuyện.", "ai");
-    });
-
-    function addMessage(text, role, isError = false) {
-      const div = document.createElement("div");
-      div.className = `msg ${role}` + (isError ? " error" : "");
-      div.textContent = text;
-      chatBox.appendChild(div);
-      chatBox.scrollTop = chatBox.scrollHeight;
-      return div;
-    }
-
-    chatForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const text = userInput.value.trim();
-      if (!text) return;
-
-      if (!apiKey) {
-        apiBar.classList.remove("hidden");
-        addMessage("Bạn chưa nhập Gemini API Key. Hãy dán key rồi bấm Lưu nhé.", "ai", true);
-        return;
+      // Safe localStorage
+      function loadCoins() {
+        try { return parseInt(localStorage.getItem("e5o_fps_coins") || "0", 10) || 0; } catch (e) { return 0; }
+      }
+      function saveCoins(v) {
+        try { localStorage.setItem("e5o_fps_coins", String(v)); } catch (e) {}
       }
 
-      addMessage(text, "user");
-      userInput.value = "";
-      sendBtn.disabled = true;
-      const loadingMsg = addMessage("Đang suy nghĩ...", "ai");
+      // Safe Audio
+      let audioCtx = null;
+      function playTone(freq, dur, type = "square", vol = 0.04) {
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.value = freq;
+          gain.gain.value = vol;
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+          osc.stop(audioCtx.currentTime + dur);
+        } catch (e) {}
+      }
 
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${encodeURIComponent(apiKey)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text }] }]
-            })
-          }
-        );
+      const WEAPONS = [
+        { id: "ak47", name: "AK-47", price: 0, dmg: 26, rate: 0.13, mag: 30, reload: 1.5, spread: 0.03, pellets: 1, desc: "Cân bằng, uy lực ổn định." },
+        { id: "mp5", name: "SMG MP5", price: 180, dmg: 18, rate: 0.08, mag: 40, reload: 1.2, spread: 0.045, pellets: 1, desc: "Tốc độ bắn cực nhanh." },
+        { id: "m1887", name: "Shotgun M1887", price: 320, dmg: 22, rate: 0.65, mag: 6, reload: 1.7, spread: 0.13, pellets: 6, desc: "6 viên/lần, cực mạnh tầm gần." },
+        { id: "awm", name: "AWM Sniper", price: 500, dmg: 145, rate: 0.95, mag: 5, reload: 2.0, spread: 0.005, pellets: 1, desc: "Sát thương đơn mục tiêu siêu lớn." },
+        { id: "minigun", name: "Minigun Rừng Sâu", price: 850, dmg: 24, rate: 0.055, mag: 120, reload: 2.6, spread: 0.055, pellets: 1, desc: "Xả đạn không ngừng nghỉ." }
+      ];
 
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error?.message || "Lỗi kết nối API");
+      const BOSS_TEMPLATES = [
+        { name: "Heo Rừng Khổng Lồ", baseHp: 700, speed: 3.1, dmg: 12, color: "#78350f", size: 1.0, reward: 120 },
+        { name: "Sói Đầu Đàn Bóng Đêm", baseHp: 1100, speed: 4.1, dmg: 16, color: "#334155", size: 1.15, reward: 180 },
+        { name: "Gấu Nâu Đột Biến", baseHp: 1700, speed: 2.9, dmg: 22, color: "#451a03", size: 1.35, reward: 260 },
+        { name: "Chúa Tể Rừng Sâu", baseHp: 2500, speed: 3.5, dmg: 28, color: "#991b1b", size: 1.5, reward: 380 }
+      ];
+
+      let running = false;
+      let paused = false;
+      let wave = 1;
+      let coins = loadCoins();
+      let owned = new Set(["ak47"]);
+      let currentWeaponId = "ak47";
+
+      const player = {
+        x: 0, y: 0, angle: 0,
+        hp: 100, maxHp: 100,
+        shield: 5000, maxShield: 5000, shieldOn: false,
+        ammo: 30, reloading: false, reloadTimer: 0, fireCooldown: 0, recoil: 0
+      };
+
+      const WORLD_R = 45;
+      const trees = [];
+      for (let i = 0; i < 42; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const d = 10 + Math.random() * (WORLD_R - 12);
+        trees.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r: 0.7 + Math.random() * 0.45, h: 3.8 + Math.random() * 2.2 });
+      }
+
+      const allies = [
+        { name: "Alpha", x: -2.2, y: -1.5, hp: 100, maxHp: 100, cd: 0, revive: 0, offsetX: -2.4, offsetY: 1.6, flash: 0 },
+        { name: "Bravo", x: 2.2, y: -1.5, hp: 100, maxHp: 100, cd: 0, revive: 0, offsetX: 2.4, offsetY: 1.6, flash: 0 }
+      ];
+
+      let boss = null;
+      const tracers = [];
+      let hitFlash = 0;
+      let muzzleFlash = 0;
+
+      function getWeapon() {
+        return WEAPONS.find(w => w.id === currentWeaponId) || WEAPONS[0];
+      }
+
+      function spawnBoss(w) {
+        const tpl = BOSS_TEMPLATES[(w - 1) % BOSS_TEMPLATES.length];
+        const mult = 1 + Math.floor((w - 1) / BOSS_TEMPLATES.length) * 0.65;
+        const ang = player.angle;
+        const dist = 22;
+        boss = {
+          name: `Màn ${w}: ${tpl.name}`,
+          x: player.x + Math.cos(ang) * dist,
+          y: player.y + Math.sin(ang) * dist,
+          hp: Math.round(tpl.baseHp * mult),
+          maxHp: Math.round(tpl.baseHp * mult),
+          speed: tpl.speed,
+          dmg: Math.round(tpl.dmg * (1 + (w - 1) * 0.1)),
+          color: tpl.color,
+          size: tpl.size,
+          reward: Math.round(tpl.reward * mult),
+          atkCd: 1.2
+        };
+        allies.forEach(a => { a.hp = a.maxHp; a.revive = 0; });
+        bossNameEl.textContent = boss.name;
+      }
+
+      function startGame() {
+        startScreen.classList.add("hidden");
+        gameOverScreen.classList.add("hidden");
+        pauseScreen.classList.add("hidden");
+        hud.classList.remove("hidden");
+        running = true;
+        paused = false;
+        wave = 1;
+        player.x = 0; player.y = 0; player.angle = 0;
+        player.hp = 100; player.shield = 5000; player.shieldOn = false;
+        const w = getWeapon();
+        player.ammo = w.mag; player.reloading = false; player.fireCooldown = 0;
+        spawnBoss(wave);
+        updateHUD();
+      }
+
+      function togglePause(force) {
+        if (!running) return;
+        paused = typeof force === "boolean" ? force : !paused;
+        if (paused) {
+          pauseScreen.classList.remove("hidden");
+          renderShop();
+        } else {
+          pauseScreen.classList.add("hidden");
         }
-
-        const reply =
-          data.candidates?.[0]?.content?.parts?.[0]?.text ||
-          "Không nhận được phản hồi từ AI.";
-        loadingMsg.textContent = reply;
-      } catch (err) {
-        loadingMsg.textContent = "Lỗi: " + err.message;
-        loadingMsg.classList.add("error");
-      } finally {
-        sendBtn.disabled = false;
-        chatBox.scrollTop = chatBox.scrollHeight;
       }
-    });
-  </script>
-</body>
-</html>
+
+      function renderShop() {
+        shopCoinText.textContent = coins;
+        const grid = document.getElementById("shopGrid");
+        grid.innerHTML = "";
+
+        WEAPONS.forEach(w => {
+          const isOwned = owned.has(w.id);
+          const isEq = currentWeaponId === w.id;
+          const card = document.createElement("div");
+          card.className = "shop-item";
+          card.innerHTML = `<h3>${w.name}</h3><small>${w.desc}<br>ST: ${w.dmg}${w.pellets > 1 ? "x" + w.pellets : ""} | Băng: ${w.mag}</small>`;
+          const btn = document.createElement("button");
+          if (isEq) {
+            btn.textContent = "ĐANG DÙNG";
+            btn.className = "equipped";
+            btn.disabled = true;
+   
